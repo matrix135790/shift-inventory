@@ -560,6 +560,27 @@ function refreshDraftDate(){
 function counted(l){ return !!l && l.close!=='' && l.close!==null && l.close!==undefined; }
 function soldOf(l){ return counted(l) ? num(l.open)+num(l.added)-num(l.close) : null; }
 function lineOf(id){ var d=state.draft; if(!d) return {open:0,added:0,close:''}; return d.lines[id]||{open:0,added:0,close:''}; }
+/* الأصناف اللي بتتباع أكتر تطلع فوق في شاشات الجرد، من الورديات المحفوظة. */
+function salesTally(){
+  var t={};
+  state.shifts.forEach(function(sh){
+    (sh.lines||[]).forEach(function(l){
+      if(!l || !l.filled) return;
+      var sold=num(l.sold);
+      if(sold>0) t[l.itemId]=(t[l.itemId]||0)+sold;
+    });
+  });
+  return t;
+}
+function countOrder(){
+  var tally=salesTally(), idx={};
+  state.items.forEach(function(it,i){ idx[it.id]=i; });
+  return state.items.slice().sort(function(a,b){
+    var d=(tally[b.id]||0)-(tally[a.id]||0);
+    if(d) return d;
+    return (idx[a.id]||0)-(idx[b.id]||0);
+  });
+}
 
 /* ---------- render: home ---------- */
 function renderHome(){
@@ -617,7 +638,7 @@ function rowsHTML(kind,q){
   var nq=normSearch(q), out='';
   var label = kind==='add' ? 'الإضافة' : (kind==='close' ? 'آخر الوردية' : 'العدد');
   out+='<div class="srow shead"><span class="nm">الصنف</span><span class="col">'+label+'</span></div>';
-  state.items.forEach(function(it){
+  countOrder().forEach(function(it){
     if(it.hidden) return;
     if(nq && normSearch(it.name).indexOf(nq)===-1) return;
     var l=lineOf(it.id);
@@ -634,7 +655,7 @@ function rowsHTML(kind,q){
 }
 function closeCount(){
   var c=0, t=0;
-  state.items.forEach(function(it){
+  countOrder().forEach(function(it){
     if(it.hidden) return;
     t++;
     if(counted(lineOf(it.id))) c++;
@@ -649,6 +670,7 @@ function renderStep(kind){
     noteLines.push(last
       ? 'الأرقام جاهزة من آخر وردية (<b>'+fmtDayMonth(last.date)+' · '+fmtTime(last.finishedAt||last.savedAt)+'</b>)'
       : 'دي أول وردية. اكتب عدد العلب اللي في الرف.');
+    if(last) noteLines.push('الترتيب فوق على حسب الأكثر مبيعاً في وردياتك.');
     $('carryNote').innerHTML = noteLines.join('<br>');
   }
   var q = kind==='open'?qOpen:(kind==='add'?qAdd:qClose);
@@ -657,7 +679,7 @@ function renderStep(kind){
 }
 function sheetStats(kind){
   var sum=0, filled=0, total=0;
-  state.items.forEach(function(it){
+  countOrder().forEach(function(it){
     if(it.hidden) return;
     total++;
     var l=lineOf(it.id);
@@ -1310,6 +1332,11 @@ $('itemsList').addEventListener('click',function(e){
   }
 });
 
+$('restoreFile').addEventListener('change',function(){
+  var f=this.files&&this.files[0];
+  readRestoreFile(f);
+  this.value='';
+});
 $('addItemBtn').addEventListener('click',addItem);
 $('newItemInput').addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); addItem(); } });
 function addItem(){
