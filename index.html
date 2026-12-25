@@ -281,8 +281,6 @@ html[data-theme="dark"] .toast{background:#e9f1ef; color:#10201d}
   <section id="s-shifts" hidden><div id="shiftsList"></div></section>
   <section id="s-shift" hidden><div id="shiftBody"></div></section>
 
-  <section id="s-backup" hidden><div id="backupBody"></div></section>
-
   <section id="s-items" hidden>
     <div class="card">
       <label class="lbl" for="newItemInput">صنف جديد</label>
@@ -617,11 +615,6 @@ function renderHome(){
       +'<div class="rmoney pos">'+fmtNum(last.totals.money)+'<span style="font-size:12px"> ج.م</span></div></div>'
       +'</div>';
   }
-  h+='<div class="card"><div class="kick">النسخة الاحتياطية</div>'
-    +'<div class="h2">احفظ شغلك في ملف</div>'
-    +'<div class="note" style="margin:6px 0 0">الورديات محفوظة على التليفون ده بس. احفظ نسخة ترجعها لو غيّرت التليفون أو اتمسحت البيانات.</div>'
-    +'<button class="btn ghost small wide" id="goBackupBtn">افتح النسخة الاحتياطية</button>'
-    +'</div>';
   $('homeBody').innerHTML=h;
   if($('startBtn')) $('startBtn').addEventListener('click',function(){ go('open'); });
   if($('resumeBtn')) $('resumeBtn').addEventListener('click',function(){ go(d.step||'open'); });
@@ -630,7 +623,6 @@ function renderHome(){
     state.draft=newDraft(); save(); go('open');
   });
   if($('goItemsBtn')) $('goItemsBtn').addEventListener('click',function(){ go('items'); });
-  if($('goBackupBtn')) $('goBackupBtn').addEventListener('click',function(){ go('backup'); });
 }
 
 /* ---------- render: counting steps ---------- */
@@ -815,12 +807,10 @@ function ledgerHTML(data){
 }
 /* ---------- render: shifts ---------- */
 function renderShifts(){
-  var box=$('shiftsList');
+  var box=$('shiftsList'), h='';
   if(!state.shifts.length){
-    box.innerHTML='<div class="empty">لسه مفيش ورديات محفوظة.<br>ابدأ وردية من الرئيسية.</div>';
-    return;
+    h='<div class="empty">لسه مفيش ورديات محفوظة.<br>ابدأ وردية من الرئيسية.</div>';
   }
-  var h='';
   state.shifts.forEach(function(sh){
     var c=sh.totals.counted||sh.lines.filter(function(l){return l.filled;}).length;
     var tr=timeRange(sh);
@@ -830,10 +820,14 @@ function renderShifts(){
       +'<span class="n">'+fmtNum(sh.totals.money)+' <span style="font-size:12px;color:var(--muted)">ج.م</span></span>'
       +'</button>';
   });
+  h+=backupCardHTML();
   box.innerHTML=h;
   Array.prototype.forEach.call(box.querySelectorAll('.shiftrow'),function(b){
     b.addEventListener('click',function(){ go('shift',b.dataset.id); });
   });
+  $('exportBtn').addEventListener('click',exportBackup);
+  $('shareBackupBtn').addEventListener('click',shareBackup);
+  $('restoreBtn').addEventListener('click',function(){ $('restoreFile').click(); });
 }
 function renderShift(){
   var sh=null;
@@ -1158,35 +1152,22 @@ function readRestoreFile(file){
   r.onerror=function(){ restoreBad('مش قادر أقرا الملف.'); };
   r.readAsText(file);
 }
-function renderBackup(){
-  var b={items:state.items.length, shifts:state.shifts.length, last:state.shifts[0]||null};
-  var h='<div class="card">'
+function backupCardHTML(){
+  var n=state.shifts.length;
+  return '<div class="card" style="margin-top:12px">'
     +'<div class="kick">النسخة الاحتياطية</div>'
-    +'<div class="h2">كل شغلك في ملف واحد</div>'
+    +'<div class="h2">'+(n?'احفظ وردياتك في ملف':'رجّع وردياتك من ملف')+'</div>'
     +'<div class="note" style="margin:8px 0 0">الملف فيه الأصناف وأسعارها وكل الورديات — بيانات بس. البرنامج نفسه مش جواه، هو على اللينك.</div>'
-    +'<div class="stats">'
-      +'<div class="stat"><b>'+fmtNum(b.items)+'</b><span>صنف</span></div>'
-      +'<div class="stat"><b>'+fmtNum(b.shifts)+'</b><span>وردية محفوظة</span></div>'
+    +'<div class="row" style="gap:10px;margin-top:12px">'
+      +'<button class="btn small" id="exportBtn" style="flex:1">احفظ نسخة</button>'
+      +'<button class="btn ghost small" id="restoreBtn" style="flex:1">رجّع من نسخة</button>'
     +'</div>'
-    +(b.last?'<div class="cardmeta">آخر وردية: <b>'+fmtDate(b.last.date)+'</b>'+(b.last.type?' · '+esc(b.last.type):'')+'</div>':'')
-    +'<button class="btn big" id="exportBtn">احفظ نسخة</button>'
-    +'<button class="btn ghost small wide" id="shareBackupBtn">ابعت النسخة لنفسك</button>'
-    +'<div class="note tight" style="margin-top:10px">«احفظ نسخة» بتنزّل الملف على التليفون. «ابعت النسخة» بتفتح قايمة المشاركة، تبعتها لنفسك على واتساب أو تحفظها في Drive.</div>'
+    +'<button class="btn ghost small wide" id="shareBackupBtn">ابعت النسخة لنفسك على واتساب</button>'
+    +'<div class="note tight" style="margin-top:8px">«احفظ نسخة» بتنزّل الملف على التليفون. «رجّع من نسخة» بتفتح ملف النسخة اللي حفظته.</div>'
     +'</div>';
-  h+='<div class="card">'
-    +'<div class="kick">رجوع من نسخة</div>'
-    +'<div class="h2">ترجّع شغلك على تليفون تاني</div>'
-    +'<div class="note" style="margin:8px 0 0">اختار ملف النسخة اللي حفظته. اللي على التليفون هيتستبدل باللي في الملف.</div>'
-    +'<button class="btn ghost small wide" id="restoreBtn">اختار ملف النسخة</button>'
-    +'</div>';
-  $('backupBody').innerHTML=h;
-  $('exportBtn').addEventListener('click',exportBackup);
-  $('shareBackupBtn').addEventListener('click',shareBackup);
-  $('restoreBtn').addEventListener('click',function(){ $('restoreFile').click(); });
 }
-
 /* ---------- nav ---------- */
-var SCREENS=['home','open','add','close','result','shifts','shift','items','backup'];
+var SCREENS=['home','open','add','close','result','shifts','shift','items'];
 var TITLES={
   home:['جرد الوردية','جرد السجائر والفلوس'],
   open:['بدء وردية','كل الأصناف في صفحة واحدة'],
@@ -1195,10 +1176,9 @@ var TITLES={
   result:['النتيجة','إجمالي الوردية'],
   shifts:['الورديات','المحفوظة'],
   shift:['ورقة الوردية','رصيد أول الوردية والإضافة والبيع'],
-  items:['الأصناف','الأسعار والتعديل'],
-  backup:['النسخة الاحتياطية','بياناتك في ملف']
+  items:['الأصناف','الأسعار والتعديل']
 };
-var BACK={open:'home', add:'open', close:'add', result:'close', shift:'shifts', items:'home', shifts:'home', backup:'home'};
+var BACK={open:'home', add:'open', close:'add', result:'close', shift:'shifts', items:'home', shifts:'home'};
 function setSub(t){ $('subtitle').textContent=t; }
 function setBar(btns){
   var bar=$('bar');
@@ -1243,7 +1223,6 @@ function go(name,a){
   if(name==='shifts'){ renderShifts(); setBar(null); }
   if(name==='shift'){ renderShift(); setBar(null); }
   if(name==='items'){ renderItems(); setBar(null); }
-  if(name==='backup'){ renderBackup(); setBar(null); }
   document.body.style.paddingBottom = $('bar').hidden ? 'calc(96px + env(safe-area-inset-bottom))' : 'calc(160px + env(safe-area-inset-bottom))';
   window.scrollTo(0,0);
 }
