@@ -224,6 +224,22 @@ html[data-theme="dark"] .toast{background:#e9f1ef; color:#10201d}
 .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
 .stepof{font-size:13px; color:var(--muted); font-weight:700; margin:0 2px 8px}
 .num{direction:ltr; unicode-bidi:isolate; display:inline-block}
+/* Shift ledger: the full paper sheet, without a horizontal scroll. */
+.ledger-frame{background:var(--card);border:1px solid var(--line);border-radius:13px;margin-bottom:10px;box-shadow:var(--shadow)}
+.ledger{width:100%;table-layout:fixed;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums}
+.ledger .l-name{width:34%}.ledger .l-qty{width:11.5%}.ledger .l-money{width:20%}
+.ledger th,.ledger td{padding:7px 3px;border-bottom:1px solid var(--line);vertical-align:middle;text-align:center;line-height:1.25;overflow-wrap:anywhere}
+.ledger th:first-child{text-align:start;padding-inline-start:8px}
+.ledger thead th{position:sticky;top:calc(61px + env(safe-area-inset-top));z-index:2;background:var(--accent-soft);font-size:11px;white-space:nowrap}
+.ledger tbody th{font-weight:700}
+.ledger tbody tr:nth-child(even){background:var(--input-bg)}
+.ledger tbody td:last-child,.ledger tfoot td:last-child{color:var(--accent);font-weight:800}
+.ledger tfoot th,.ledger tfoot td{background:var(--accent-soft);border-bottom:0;font-size:13px;font-weight:800;padding-top:10px;padding-bottom:10px}
+.ledger .l-blank{color:var(--muted)!important}
+.ledger .l-neg{color:var(--neg)!important;font-weight:800}
+.ledger-meta{margin:0 3px 10px}
+.ledger-meta .cardmeta{margin-top:3px}
+.ledger-share.btn{margin-bottom:10px;min-height:44px;color:var(--accent);border-color:var(--line)}
 </style>
 </head>
 <body>
@@ -718,6 +734,44 @@ function renderResult(){
   $('resultBody').innerHTML=h;
 }
 
+/* Read the saved snapshot, never today's item names or prices. */
+function ledgerNumber(v, blankLabel){
+  if(v===null) return '<td class="l-blank" aria-label="'+blankLabel+'">–</td>';
+  return '<td'+(v<0?' class="l-neg"':'')+'><bdi dir="ltr">'+fmtNum(v)+'</bdi></td>';
+}
+function ledgerData(lines, noPrices){
+  var sum=[0,0,0,0,0], known=0, priced=0;
+  var rows=lines.map(function(l){
+    var hasClose=l.filled && l.close!==null;
+    var hasMoney=hasClose && !noPrices && (l.sold===0 || l.sell>0);
+    var values=[num(l.open),num(l.added),hasClose?num(l.close):null,hasClose?num(l.sold):null,hasMoney?num(l.money):null];
+    values.forEach(function(v,i){ if(v!==null) sum[i]+=v; });
+    if(hasClose) known++;
+    if(hasMoney) priced++;
+    return {name:l.name,values:values};
+  });
+  if(!known) sum[2]=sum[3]=null;
+  if(!priced) sum[4]=null;
+  var notes=[];
+  if(known<lines.length) notes.push('الشرطة في «باقي» معناها الصنف ما اتعدّش، ومش داخل في إجمالي الباقي أو البيع.');
+  if(priced<known) notes.push(noPrices?'الوردية دي اتسجلت قبل إضافة الأسعار.':'الأصناف اللي اتحسب لها بيع من غير سعر مش داخلة في إجمالي الفلوس.');
+  return {rows:rows,totals:sum,notes:notes};
+}
+function ledgerHTML(data){
+  if(!data.rows.length) return '<div class="empty">مفيش أصناف مسجلة في الورقة دي.</div>';
+  var aria=['','','الصنف ما اتعدّش','المباع مش محسوب','الفلوس مش محسوبة'];
+  function cells(values){ return values.map(function(v,i){ return ledgerNumber(v,aria[i]); }).join(''); }
+  var rows=data.rows.map(function(l){ return '<tr><th scope="row">'+esc(l.name)+'</th>'+cells(l.values)+'</tr>'; }).join('');
+  var totals='<tr><th scope="row">الإجمالي</th>'+cells(data.totals)+'</tr>';
+  var h='<div class="ledger-frame"><table class="ledger" aria-label="ورقة الوردية">'
+    +'<colgroup><col class="l-name"><col class="l-qty" span="4"><col class="l-money"></colgroup>'
+    +'<thead><tr><th scope="col">الصنف</th><th scope="col" aria-label="رصيد أول الوردية">رصيد</th>'
+    +'<th scope="col">إضافة</th><th scope="col" aria-label="الباقي آخر الوردية">باقي</th>'
+    +'<th scope="col">اتباع</th><th scope="col" aria-label="فلوس البيع بالجنيه">ج.م</th></tr></thead>'
+    +'<tbody>'+rows+'</tbody><tfoot>'+totals+'</tfoot></table></div>';
+  data.notes.forEach(function(note){ h+='<p class="note tight">'+esc(note)+'</p>'; });
+  return h;
+}
 /* ---------- render: shifts ---------- */
 function renderShifts(){
   var box=$('shiftsList');
@@ -745,26 +799,19 @@ function renderShift(){
   for(var i=0;i<state.shifts.length;i++){ if(state.shifts[i].id===arg){ sh=state.shifts[i]; break; } }
   var box=$('shiftBody');
   if(!sh){ box.innerHTML='<div class="empty">الوردية مش موجودة.</div>'; return; }
-  var countedLines=sh.lines.filter(function(l){ return l.filled; });
-  var moved=countedLines.filter(function(l){ return l.sold!==0 || l.money!==0; });
-  var showProfit=!!sh.profitIncluded;
-  var h=totalsCard(sh.totals,'إجمالي البيع · '+fmtDate(sh.date),showProfit,shiftMeta(sh));
-  if(sh.noPrices){
-    h+='<div class="card warncard"><div class="h2">الوردية دي اتسجلت قبل ما نضيف الأسعار</div>'
-      +'<div class="note" style="margin:6px 0 0">الكميات محفوظة، بس الفلوس مش محسوبة فيها.</div></div>';
-  }
-  if(moved.length){
-    h+='<div class="kick" style="margin:2px 2px 8px">التفصيل · '+itemsWord(moved.length)+'</div>';
-    h+=itemRows(moved,showProfit);
-  } else if(!countedLines.length){
-    h+='<div class="empty">الوردية دي متسجلة من غير جرد.</div>';
-  }
+  var meta=shiftMeta(sh);
+  var h='<div class="ledger-meta"><div class="h2">'+fmtDate(sh.date)+(sh.type?' · '+esc(sh.type):'')+'</div>'
+    +(meta?'<div class="cardmeta">'+meta+'</div>':'')+'</div>';
+  h+='<button type="button" class="btn ghost small wide ledger-share" id="shareSheetBtn">شارك ورقة الوردية</button>';
+  h+=ledgerHTML(ledgerData(sh.lines,sh.noPrices));
+  if(sh.profitIncluded) h+='<p class="note tight">الربح المحفوظ من الوردية القديمة: '+money(sh.totals.profit)+'</p>';
   h+='<div class="row" style="gap:10px;margin:14px 0">'
-    +'<button class="btn small" id="shareBtn" style="flex:1">شارك التقرير</button>'
+    +'<button class="btn small" id="shareBtn" style="flex:1">شارك تقرير البيع</button>'
     +'<button class="btn small danger" id="delBtn" style="flex:1">مسح الوردية</button>'
     +'</div>';
   box.innerHTML=h;
   $('shareBtn').addEventListener('click',function(){ shareShift(sh); });
+  $('shareSheetBtn').addEventListener('click',function(){ shareShift(sh,true); });
   $('delBtn').addEventListener('click',function(){
     if(!confirm('تمسح وردية '+fmtDate(sh.date)+' ('+sh.type+')؟ مش هينرجع تاني.')) return;
     var wasNewest=state.shifts.length && state.shifts[0].id===sh.id;
@@ -923,16 +970,59 @@ function reportCanvas(sh){
   g.fillText('جرد الوردية · '+fmtDate(todayISO()), W-pad, H-40);
   return c;
 }
-function shareShift(sh){
+function ledgerCanvas(sh){
+  var data=ledgerData(sh.lines,sh.noPrices), W=1080, inset=38, start=262, rowH=57;
+  var iy=start+Math.max(1,data.rows.length)*rowH;
+  var H=iy+104+data.notes.length*40;
+  var c=document.createElement('canvas'); c.width=W; c.height=H;
+  var g=c.getContext('2d'), F='"Noto Kufi Arabic","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif';
+  function rect(color,x,y,w,h){ g.fillStyle=color; g.fillRect(x,y,w,h); }
+  function text(value,x,y,weight,size,color,align,dir,max){
+    g.font=weight+' '+size+'px '+F; g.fillStyle=color; g.textAlign=align; g.direction=dir;
+    if(max) g.fillText(value,x,y,max); else g.fillText(value,x,y);
+  }
+  var green='#0d7066', ink='#132522', soft='#eaf4f1', width=W-inset*2, right=W-inset-17;
+  var x=[590,475,360,245,122];
+  g.textBaseline='middle';
+  rect('#ffffff',0,0,W,H);
+  rect('#123d3a',0,0,W,193);
+  text('ورقة الوردية',right,53,800,53,'#ffffff','right','rtl');
+  var w=workedFor(sh);
+  text(shiftWhen(sh),right,110,600,28,'#d0e7e2','right','rtl',width-34);
+  if(w) text('مدة الشغل: '+w,right,155,600,28,'#d0e7e2','right','rtl',width-34);
+  rect(soft,inset,210,width,start-210);
+  text('الصنف',right,236,800,28,ink,'right','rtl');
+  ['رصيد أول','الإضافة','الباقي','اتباع','الفلوس (ج.م)'].forEach(function(t,i){ text(t,x[i],236,800,24,ink,'center','rtl',i===4?130:110); });
+  function line(label,values,top,total){
+    var center=top+rowH/2;
+    text(label,right,center,800,total?34:29,ink,'right','rtl',355);
+    values.forEach(function(v,i){
+      text(v===null?'–':fmtNum(v),x[i],center,total||i===4?800:600,total?34:29,v===null?'#60736f':(v<0?'#ad352d':(i===4?green:ink)),'center','ltr',i===4?148:108);
+    });
+    rect('#dce8e4',inset,top+rowH-1,width,1);
+  }
+  data.rows.forEach(function(row,i){
+    var y=start+i*rowH;
+    if(i%2===1) rect('#f5f9f8',inset,y,width,rowH);
+    line(row.name,row.values,y,false);
+  });
+  if(!data.rows.length) text('مفيش أصناف مسجلة',right,start+rowH/2,700,29,ink,'right','rtl');
+  rect(soft,inset,iy,width,rowH+2);
+  line('الإجمالي',data.totals,iy,true);
+  data.notes.forEach(function(note,i){ text(note,right,iy+85+i*40,600,24,'#51645f','right','rtl',width-34); });
+  return c;
+}
+function shareShift(sh,sheet){
   var c;
-  try{ c=reportCanvas(sh); }catch(e){ toast('مش قادر أعمل الصورة'); return; }
+  try{ c=sheet?ledgerCanvas(sh):reportCanvas(sh); }catch(e){ toast('مش قادر أعمل الصورة'); return; }
   c.toBlob(function(blob){
     if(!blob){ toast('مش قادر أعمل الصورة'); return; }
-    var name='وردية-'+sh.date+'.png';
+    var title=sheet?'ورقة الوردية':'تقرير الوردية';
+    var name=(sheet?'ورقة-وردية-':'وردية-')+sh.date+'.png';
     var file=null;
     try{ file=new File([blob], name, {type:'image/png'}); }catch(e){ file=null; }
     if(file && navigator.canShare && navigator.canShare({files:[file]})){
-      navigator.share({files:[file], title:'تقرير الوردية', text:'تقرير وردية '+fmtDate(sh.date)})
+      navigator.share({files:[file], title:title, text:title+' · '+fmtDate(sh.date)})
         .catch(function(){});
       return;
     }
@@ -953,7 +1043,7 @@ var TITLES={
   close:['آخر الوردية','اكتب اللي عدّيته'],
   result:['النتيجة','إجمالي الوردية'],
   shifts:['الورديات','المحفوظة'],
-  shift:['وردية','تفاصيل الوردية'],
+  shift:['ورقة الوردية','رصيد أول الوردية والإضافة والبيع'],
   items:['الأصناف','الأسعار والتعديل']
 };
 var BACK={open:'home', add:'open', close:'add', result:'close', shift:'shifts', items:'home', shifts:'home'};
