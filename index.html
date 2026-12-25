@@ -281,6 +281,8 @@ html[data-theme="dark"] .toast{background:#e9f1ef; color:#10201d}
   <section id="s-shifts" hidden><div id="shiftsList"></div></section>
   <section id="s-shift" hidden><div id="shiftBody"></div></section>
 
+  <section id="s-backup" hidden><div id="backupBody"></div></section>
+
   <section id="s-items" hidden>
     <div class="card">
       <label class="lbl" for="newItemInput">صنف جديد</label>
@@ -303,6 +305,7 @@ html[data-theme="dark"] .toast{background:#e9f1ef; color:#10201d}
   <button type="button" data-screen="items"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>الأصناف</button>
 </nav>
 
+<input type="file" id="restoreFile" accept="application/json,.json,text/plain" hidden>
 <div class="toast" id="toast"></div>
 <script>
 (function(){
@@ -593,6 +596,11 @@ function renderHome(){
       +'<div class="rmoney pos">'+fmtNum(last.totals.money)+'<span style="font-size:12px"> ج.م</span></div></div>'
       +'</div>';
   }
+  h+='<div class="card"><div class="kick">النسخة الاحتياطية</div>'
+    +'<div class="h2">احفظ شغلك في ملف</div>'
+    +'<div class="note" style="margin:6px 0 0">الورديات محفوظة على التليفون ده بس. احفظ نسخة ترجعها لو غيّرت التليفون أو اتمسحت البيانات.</div>'
+    +'<button class="btn ghost small wide" id="goBackupBtn">افتح النسخة الاحتياطية</button>'
+    +'</div>';
   $('homeBody').innerHTML=h;
   if($('startBtn')) $('startBtn').addEventListener('click',function(){ go('open'); });
   if($('resumeBtn')) $('resumeBtn').addEventListener('click',function(){ go(d.step||'open'); });
@@ -601,6 +609,7 @@ function renderHome(){
     state.draft=newDraft(); save(); go('open');
   });
   if($('goItemsBtn')) $('goItemsBtn').addEventListener('click',function(){ go('items'); });
+  if($('goBackupBtn')) $('goBackupBtn').addEventListener('click',function(){ go('backup'); });
 }
 
 /* ---------- render: counting steps ---------- */
@@ -817,7 +826,8 @@ function renderShift(){
   h+='<div class="row" style="gap:10px;margin:14px 0">'
     +'<button class="btn small" id="shareBtn" style="flex:1">شارك تقرير البيع</button>'
     +'<button class="btn small danger" id="delBtn" style="flex:1">مسح الوردية</button>'
-    +'</div>';
+    +'</div>'
+    +'<div class="note tight">المشاركة بتفتح قايمة التليفون، وواتساب أول واحد فيها — تختاره والصورة راكبة، وتدوس إرسال.</div>';
   box.innerHTML=h;
   $('shareBtn').addEventListener('click',function(){ shareShift(sh); });
   $('shareSheetBtn').addEventListener('click',function(){ shareShift(sh,true); });
@@ -1016,27 +1026,145 @@ function ledgerCanvas(sh){
 function shareShift(sh,sheet){
   var c;
   try{ c=sheet?ledgerCanvas(sh):reportCanvas(sh); }catch(e){ toast('مش قادر أعمل الصورة'); return; }
-  c.toBlob(function(blob){
-    if(!blob){ toast('مش قادر أعمل الصورة'); return; }
-    var title=sheet?'ورقة الوردية':'تقرير الوردية';
-    var name=(sheet?'ورقة-وردية-':'وردية-')+sh.date+'.png';
-    var file=null;
-    try{ file=new File([blob], name, {type:'image/png'}); }catch(e){ file=null; }
-    if(file && navigator.canShare && navigator.canShare({files:[file]})){
-      navigator.share({files:[file], title:title, text:title+' · '+fmtDate(sh.date)})
-        .catch(function(){});
+  var blob=null;
+  try{ blob=canvasBlob(c); }catch(e){ blob=null; }
+  var title=sheet?'ورقة الوردية':'تقرير الوردية';
+  var name=(sheet?'ورقة-وردية-':'وردية-')+sh.date+'.png';
+  var file=null;
+  if(blob){ try{ file=new File([blob], name, {type:'image/png'}); }catch(e){ file=null; } }
+  if(file && navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+    var p=null;
+    try{ p=navigator.share({files:[file], title:title, text:title+' · '+fmtDate(sh.date)}); }
+    catch(e){ p=null; }
+    if(p===undefined) return;
+    if(p && typeof p.catch==='function'){
+      p.catch(function(err){
+        if(err && err.name==='AbortError') return;
+        if(blob){ downloadBlob(blob,name); toast('اتنزلت الصورة، ابعتها على واتساب من الصور.'); }
+      });
       return;
     }
-    var url=URL.createObjectURL(blob);
-    var a=document.createElement('a');
-    a.href=url; a.download=name; document.body.appendChild(a); a.click();
-    setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 5000);
-    toast('اتنزلت الصورة، ابعتها على واتساب من الصور.');
-  }, 'image/png');
+    return;
+  }
+  if(blob){ downloadBlob(blob,name); toast('اتنزلت الصورة، ابعتها على واتساب من الصور.'); return; }
+  toast('مش قادر أعمل الصورة');
+}
+
+/* ---------- files: download + share ---------- */
+function downloadBlob(blob,name){
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');
+  a.href=url; a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 5000);
+}
+/* Blob made inside the tap, so the phone's share sheet still counts as a direct answer to the tap. */
+function canvasBlob(c){
+  var url=c.toDataURL('image/png');
+  var b64=url.slice(url.indexOf(',')+1);
+  var bin=atob(b64), n=bin.length, arr=new Uint8Array(n);
+  for(var i=0;i<n;i++) arr[i]=bin.charCodeAt(i);
+  return new Blob([arr],{type:'image/png'});
+}
+
+/* ---------- backup / restore ---------- */
+function backupPayload(){
+  return {app:'shift-inventory', type:'backup', version:2, exportedAt:new Date().toISOString(),
+    items:state.items, shifts:state.shifts};
+}
+function backupFileName(){ return 'نسخة-جرد-الوردية-'+todayISO()+'.json'; }
+function backupFile(){
+  var json=JSON.stringify(backupPayload());
+  try{ return new File([json], backupFileName(), {type:'application/json'}); }
+  catch(e){ return new Blob([json], {type:'application/json'}); }
+}
+function exportBackup(){
+  try{
+    downloadBlob(backupFile(), backupFileName());
+    toast('النسخة اتحفظت في التنزيلات');
+  }catch(e){ toast('مش قادر أعمل النسخة'); }
+}
+function shareBackup(){
+  var file=null;
+  try{ file=backupFile(); }catch(e){ file=null; }
+  if(!file){ exportBackup(); return; }
+  if(!(window.File && file instanceof window.File)){ exportBackup(); return; }
+  if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+    var p=null;
+    try{ p=navigator.share({files:[file], title:'نسخة جرد الوردية', text:'نسخة جرد الوردية · '+fmtDate(todayISO())}); }
+    catch(e){ p=null; }
+    if(p && typeof p.catch==='function'){
+      p.catch(function(err){
+        if(err && err.name==='AbortError') return;
+        exportBackup();
+      });
+      return;
+    }
+    if(p===undefined) return;
+  }
+  exportBackup();
+}
+function restoreBad(msg){ alert(msg||'الملف ده مش نسخة من البرنامج.'); }
+function applyRestore(data){
+  if(!data || typeof data!=='object'){ restoreBad(); return; }
+  var items=data.items, shifts=data.shifts;
+  if(!Array.isArray(items) || !items.length){ restoreBad('الملف مفيهوش أصناف، فمش هيستبدل حاجة.'); return; }
+  if(shifts!==undefined && shifts!==null && !Array.isArray(shifts)){ restoreBad('الورديات اللي في الملف مش مقروءة.'); return; }
+  var list=(shifts||[]).filter(function(sh){ return sh && typeof sh==='object' && sh.date && Array.isArray(sh.lines); });
+  var last=list[0];
+  var msg='الملف فيه '+fmtNum(items.length)+' صنف و'+fmtNum(list.length)+' وردية'
+    +(last?'، آخرها '+fmtDate(last.date):'')+'.\n\nهيستبدل اللي على التليفون دلوقتي'
+    +(draftHasData()?' والجرد اللي فاتح هيتلغي':'')+'.\n\nترجّع؟';
+  if(!confirm(msg)) return;
+  var next;
+  try{ next=normalize({items:items, shifts:list, draft:null}); }
+  catch(e){ restoreBad('الملف فيه بيانات مش مقروءة.'); return; }
+  state.items=next.items; state.shifts=next.shifts; state.draft=null;
+  ensureDraft();
+  if(!save()){ alert('مش قادر أحفظ على الموبايل. اقفل التطبيقات التانية وجرّب تاني.'); return; }
+  toast('رجعت النسخة ✓');
+  go('home');
+}
+function readRestoreFile(file){
+  if(!file) return;
+  var r=new FileReader();
+  r.onload=function(){
+    var data=null;
+    try{ data=JSON.parse(String(r.result||'')); }catch(e){ data=null; }
+    if(!data){ restoreBad('الملف مش مقروء، يمكن يكون ناقص.'); return; }
+    applyRestore(data);
+  };
+  r.onerror=function(){ restoreBad('مش قادر أقرا الملف.'); };
+  r.readAsText(file);
+}
+function renderBackup(){
+  var b={items:state.items.length, shifts:state.shifts.length, last:state.shifts[0]||null};
+  var h='<div class="card">'
+    +'<div class="kick">النسخة الاحتياطية</div>'
+    +'<div class="h2">كل شغلك في ملف واحد</div>'
+    +'<div class="note" style="margin:8px 0 0">الملف فيه الأصناف وأسعارها وكل الورديات — بيانات بس. البرنامج نفسه مش جواه، هو على اللينك.</div>'
+    +'<div class="stats">'
+      +'<div class="stat"><b>'+fmtNum(b.items)+'</b><span>صنف</span></div>'
+      +'<div class="stat"><b>'+fmtNum(b.shifts)+'</b><span>وردية محفوظة</span></div>'
+    +'</div>'
+    +(b.last?'<div class="cardmeta">آخر وردية: <b>'+fmtDate(b.last.date)+'</b>'+(b.last.type?' · '+esc(b.last.type):'')+'</div>':'')
+    +'<button class="btn big" id="exportBtn">احفظ نسخة</button>'
+    +'<button class="btn ghost small wide" id="shareBackupBtn">ابعت النسخة لنفسك</button>'
+    +'<div class="note tight" style="margin-top:10px">«احفظ نسخة» بتنزّل الملف على التليفون. «ابعت النسخة» بتفتح قايمة المشاركة، تبعتها لنفسك على واتساب أو تحفظها في Drive.</div>'
+    +'</div>';
+  h+='<div class="card">'
+    +'<div class="kick">رجوع من نسخة</div>'
+    +'<div class="h2">ترجّع شغلك على تليفون تاني</div>'
+    +'<div class="note" style="margin:8px 0 0">اختار ملف النسخة اللي حفظته. اللي على التليفون هيتستبدل باللي في الملف.</div>'
+    +'<button class="btn ghost small wide" id="restoreBtn">اختار ملف النسخة</button>'
+    +'</div>';
+  $('backupBody').innerHTML=h;
+  $('exportBtn').addEventListener('click',exportBackup);
+  $('shareBackupBtn').addEventListener('click',shareBackup);
+  $('restoreBtn').addEventListener('click',function(){ $('restoreFile').click(); });
 }
 
 /* ---------- nav ---------- */
-var SCREENS=['home','open','add','close','result','shifts','shift','items'];
+var SCREENS=['home','open','add','close','result','shifts','shift','items','backup'];
 var TITLES={
   home:['جرد الوردية','جرد السجائر والفلوس'],
   open:['بدء وردية','كل الأصناف في صفحة واحدة'],
@@ -1045,9 +1173,10 @@ var TITLES={
   result:['النتيجة','إجمالي الوردية'],
   shifts:['الورديات','المحفوظة'],
   shift:['ورقة الوردية','رصيد أول الوردية والإضافة والبيع'],
-  items:['الأصناف','الأسعار والتعديل']
+  items:['الأصناف','الأسعار والتعديل'],
+  backup:['النسخة الاحتياطية','بياناتك في ملف']
 };
-var BACK={open:'home', add:'open', close:'add', result:'close', shift:'shifts', items:'home', shifts:'home'};
+var BACK={open:'home', add:'open', close:'add', result:'close', shift:'shifts', items:'home', shifts:'home', backup:'home'};
 function setSub(t){ $('subtitle').textContent=t; }
 function setBar(btns){
   var bar=$('bar');
@@ -1092,6 +1221,7 @@ function go(name,a){
   if(name==='shifts'){ renderShifts(); setBar(null); }
   if(name==='shift'){ renderShift(); setBar(null); }
   if(name==='items'){ renderItems(); setBar(null); }
+  if(name==='backup'){ renderBackup(); setBar(null); }
   document.body.style.paddingBottom = $('bar').hidden ? 'calc(96px + env(safe-area-inset-bottom))' : 'calc(160px + env(safe-area-inset-bottom))';
   window.scrollTo(0,0);
 }
