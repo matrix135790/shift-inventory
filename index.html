@@ -534,7 +534,7 @@ function carried(id){
 function newDraft(){
   var lines={};
   state.items.forEach(function(it){ lines[it.id]={open:carried(it.id), added:0, close:''}; });
-  return {date:todayISO(), type:'', lines:lines, step:'open', startedAt:new Date().toISOString(), typed:{open:{},add:{}}};
+  return {date:todayISO(), type:'', lines:lines, step:'open', startedAt:new Date().toISOString(), typed:{open:{},add:{},close:{}}};
 }
 function ensureDraft(){
   if(!state.draft) state.draft=newDraft();
@@ -544,6 +544,7 @@ function ensureDraft(){
   if(!state.draft.typed) state.draft.typed={open:{},add:{}};
   if(!state.draft.typed.open) state.draft.typed.open={};
   if(!state.draft.typed.add) state.draft.typed.add={};
+  if(!state.draft.typed.close) state.draft.typed.close={};
   if(!state.draft.step) state.draft.step='open';
   return state.draft;
 }
@@ -574,7 +575,7 @@ function clearCountEntries(kind){
     if(!touched[id]) continue;
     var l=d.lines[id];
     if(l&&l[field]!==''&&l[field]!==null&&l[field]!==undefined){
-      l[field]=kind==='open'?carried(id):0;
+      l[field]=kind==='open'?carried(id):kind==='close'?'':0;
     }
     delete touched[id];
   }
@@ -1248,8 +1249,8 @@ function go(name,a){
     {id:'barNext', label:'التالي: آخر الوردية', on:function(){ go('close'); }}
   ]); }
   if(name==='close'){ renderStep('close'); setBar([
-    {id:'barBack', cls:'ghost', label:'رجوع', on:function(){ go('add'); }},
-    {id:'barFinish', label:'إنهاء الوردية', on:saveShift}
+    {id:'barBack', cls:'ghost', label:'رجوع', on:function(){ backFromCount('close','add'); }},
+    {id:'barFinish', label:'إنهاء الوردية', on:function(){ if(confirm('تنهي الوردية؟')) saveShift(); }}
   ]); }
   if(name==='result'){ renderResult(); setBar([
     {id:'barBack', cls:'ghost', label:'رجوع', on:function(){ go('close'); }},
@@ -1285,11 +1286,9 @@ document.addEventListener('input',function(e){
   var d=ensureDraft();
   if(!d.lines[id]) d.lines[id]={open:0, added:0, close:''};
   d.lines[id][k] = (v==='') ? '' : Number(v);
-  if(k==='open'||k==='added'){
-    var countKind=k==='added'?'add':'open';
-    if(v==='') delete d.typed[countKind][id];
-    else d.typed[countKind][id]=true;
-  }
+  var countKind=k==='added'?'add':k==='close'?'close':'open';
+  if(v==='') delete d.typed[countKind][id];
+  else d.typed[countKind][id]=true;
   inp.classList.toggle('filled', v!=='');
   saveSoon();
   if(screen==='open'||screen==='add'||screen==='close') setSub(subFor(screen));
