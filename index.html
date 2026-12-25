@@ -61,8 +61,8 @@ input[type=date],input[type=text],input[type=number],input[type=search]{
   width:100%; min-height:48px; padding:8px 12px; border:1px solid var(--line); border-radius:12px;
   background:var(--card); color:var(--ink); font-size:17px;
 }
-input[type=number]{-moz-appearance:textfield; appearance:textfield; text-align:center; font-size:20px; font-weight:700}
-input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input.qty{text-align:center; font-size:20px; font-weight:700}
+.num{direction:ltr; unicode-bidi:isolate}
 input:focus-visible,button:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
 .seg{display:flex; gap:8px}
 .seg button{
@@ -88,10 +88,12 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent); outlin
 .sold.pos{background:var(--chip); color:var(--pos)}
 .sold.neg{background:#fdecea; color:var(--neg)}
 @media (prefers-color-scheme: dark){ .sold.neg{background:#3a1d1a} }
-.fields{display:grid; grid-template-columns:1.15fr 1fr .85fr; gap:8px}
+.fields{display:grid; grid-template-columns:1.3fr 1fr .85fr; gap:8px; align-items:end}
 .f{display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted)}
-.f input{min-height:50px}
-.f.first input{font-size:18px; font-weight:600; color:var(--muted)}
+.f input{min-height:52px}
+.f.main span{color:var(--accent); font-weight:800; font-size:13px}
+.f.main input{border:2px solid var(--accent); font-size:22px; font-weight:800; background:var(--card)}
+.f.second input{min-height:44px; border:1px dashed var(--line); background:transparent; color:var(--muted); font-size:18px; font-weight:600}
 .bar{
   position:fixed; left:0; right:0; bottom:calc(62px + env(safe-area-inset-bottom)); z-index:25;
   background:var(--card); border-top:1px solid var(--line); padding:10px 12px;
@@ -169,7 +171,7 @@ nav.tabs button[aria-current="page"]{color:var(--accent)}
     </div>
 
     <div class="card" style="padding:10px 12px">
-      <input type="search" id="searchInput" placeholder="دور على صنف…" autocomplete="off">
+      <input type="search" id="searchInput" placeholder="دوّر على صنف…" autocomplete="off">
       <div class="hint" id="carryHint"></div>
     </div>
 
@@ -228,12 +230,19 @@ var DEFAULT_NAMES=["كليوباترا","بوكس","ال ام أحمر","ال ا
 var AR_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 
 var state, screen='entry', detailShiftId=null, search='', showHidden=false, deferredPrompt=null;
+var AR_DIGITS='\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669';
+var FA_DIGITS='\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9';
 
 function $(id){return document.getElementById(id);}
 function load(){
-  var s=null;
-  try{s=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){s=null;}
-  if(!s||!s.items||!s.items.length){
+  var raw=null, s=null;
+  try{ raw=localStorage.getItem(KEY); }catch(e){ raw=null; }
+  if(raw){
+    try{ s=JSON.parse(raw); }catch(e){ s=null; }
+    if(s && (!s.items || !s.items.length)) s=null;
+    if(!s){ try{ localStorage.setItem(KEY+'.backup.'+Date.now(), raw); }catch(e){} }
+  }
+  if(!s){
     s={items:DEFAULT_NAMES.map(function(n,i){return {id:'i'+(i+1),name:n,hidden:false};}),shifts:[],draft:null};
   }
   s.shifts=s.shifts||[];
@@ -241,7 +250,7 @@ function load(){
   s.items.forEach(function(it){ if(typeof it.hidden!=='boolean') it.hidden=false; });
   return s;
 }
-function save(){ try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){} }
+function save(){ try{ localStorage.setItem(KEY,JSON.stringify(state)); return true; }catch(e){ return false; } }
 var saveTimer=null;
 function saveSoon(){ clearTimeout(saveTimer); saveTimer=setTimeout(save,250); }
 
@@ -255,6 +264,26 @@ function fmtDate(iso){
 }
 function uid(prefix){return prefix+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 function num(v){var n=Number(v);return isFinite(n)?n:0;}
+function iso(v){return '\u2066'+v+'\u2069';}
+function itemsWord(n){
+  if(n===1) return 'صنف واحد';
+  if(n===2) return 'صنفين';
+  if(n>=3&&n<=10) return n+' أصناف';
+  return n+' صنف';
+}
+function normalizeDigits(v){
+  var out='';
+  for(var i=0;i<v.length;i++){
+    var c=v.charAt(i), a=AR_DIGITS.indexOf(c), f=FA_DIGITS.indexOf(c);
+    if(a>=0) out+=String(a);
+    else if(f>=0) out+=String(f);
+    else if(c>='0'&&c<='9') out+=c;
+  }
+  return out;
+}
+function normSearch(s){
+  return String(s).replace(/[\u0623\u0625\u0622\u0627]/g,'\u0627').replace(/[\u0649\u064A]/g,'\u064A').replace(/\u0629/g,'\u0647').replace(/[\u064B-\u0652\u0640]/g,'').trim().toLowerCase();
+}
 
 function soldOf(l){
   if(!l||l.close===''||l.close===null||l.close===undefined) return null;
@@ -262,23 +291,43 @@ function soldOf(l){
 }
 function lineFilled(l){ return !!l && l.close!=='' && l.close!==null && l.close!==undefined; }
 
-function startDraft(){
+function carried(id){
   var last=state.shifts[0];
-  var prev={};
-  if(last){ last.lines.forEach(function(l){ prev[l.itemId]=l.close; }); }
+  if(!last) return 0;
+  var line=null;
+  for(var i=0;i<last.lines.length;i++){ if(last.lines[i].itemId===id){ line=last.lines[i]; break; } }
+  if(!line) return 0;
+  return (line.close===null||line.close===undefined)?num(line.open)+num(line.added):num(line.close);
+}
+function defaultType(){
+  var last=state.shifts[0];
+  if(last&&last.type) return last.type;
   var h=new Date().getHours();
+  return (h>=14||h<6)?'مسائية':'صباحية';
+}
+function startDraft(){
   var lines={};
-  state.items.forEach(function(it){
-    lines[it.id]={open:(prev[it.id]===null||prev[it.id]===undefined)?0:prev[it.id],added:0,close:''};
-  });
-  state.draft={date:todayISO(),type:(h>=14||h<6)?'مسائية':'صباحية',lines:lines,startedAt:new Date().toISOString()};
+  state.items.forEach(function(it){ lines[it.id]={open:carried(it.id),added:0,close:''}; });
+  state.draft={date:todayISO(),type:defaultType(),lines:lines,startedAt:new Date().toISOString()};
   save();
+}
+function draftTouched(){
+  var d=state.draft; if(!d||!d.lines) return false;
+  for(var k in d.lines){ if(d.lines[k] && d.lines[k].close!=='') return true; }
+  return false;
+}
+function refreshDraftHeader(){
+  var d=state.draft;
+  if(!d||d.manual||draftTouched()) return;
+  var t=todayISO();
+  if(d.date!==t){ d.date=t; d.type=defaultType(); save(); }
 }
 function ensureDraft(){
   if(!state.draft) startDraft();
   state.items.forEach(function(it){
     if(!state.draft.lines[it.id]) state.draft.lines[it.id]={open:0,added:0,close:''};
   });
+  refreshDraftHeader();
 }
 
 /* ---------- entry ---------- */
@@ -291,15 +340,15 @@ function renderEntry(){
   });
   var last=state.shifts[0];
   $('carryHint').textContent = last
-    ? ('أول الوردية متحوّل من وردية '+fmtDate(last.date)+' ('+last.type+'). عدّله لو فيه فرق.')
-    : 'أول وردية: اكتب أول الوردية وإضافة لو فيه.';
+    ? ('أول الوردية متحوّل من وردية '+fmtDate(last.date)+' ('+last.type+'). راجعه وعدّله لو مش مطابق للموجود.')
+    : 'أول مرة: اكتب «أول الوردية» اللي عندك دلوقتي. بعد كده هيتحوّل لوحده.';
 
   var list=$('entryList');
   list.innerHTML='';
-  var q=search.trim();
+  var q=normSearch(search);
   state.items.forEach(function(it,idx){
     if(it.hidden) return;
-    if(q && it.name.indexOf(q)===-1) return;
+    if(q && normSearch(it.name).indexOf(q)===-1) return;
     var l=d.lines[it.id];
     var sold=soldOf(l);
     var el=document.createElement('div');
@@ -312,9 +361,9 @@ function renderEntry(){
         '<span class="sold" data-sold></span>'+
       '</div>'+
       '<div class="fields">'+
-        '<label class="f"><span>آخر الوردية</span><input type="number" inputmode="numeric" min="0" step="1" data-k="close" aria-label="آخر الوردية"></label>'+
-        '<label class="f first"><span>أول الوردية</span><input type="number" inputmode="numeric" min="0" step="1" data-k="open" aria-label="أول الوردية"></label>'+
-        '<label class="f first"><span>إضافة</span><input type="number" inputmode="numeric" min="0" step="1" data-k="added" aria-label="إضافة"></label>'+
+        '<label class="f main"><span>آخر الوردية</span><input type="text" class="qty" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-k="close" aria-label="آخر الوردية"></label>'+
+        '<label class="f second"><span>أول الوردية</span><input type="text" class="qty" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-k="open" aria-label="أول الوردية"></label>'+
+        '<label class="f second"><span>إضافة</span><input type="text" class="qty" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-k="added" aria-label="إضافة"></label>'+
       '</div>';
     el.querySelector('.nm').textContent=it.name;
     el.querySelector('[data-k="close"]').value = l.close===''?'':l.close;
@@ -332,7 +381,7 @@ function paintSold(el,sold){
   var s=el.querySelector('[data-sold]');
   s.classList.remove('pos','neg');
   if(sold===null){ s.textContent='—'; return; }
-  s.textContent='المباع '+sold;
+  s.textContent='المباع '+iso(sold);
   if(sold>0) s.classList.add('pos');
   else if(sold<0) s.classList.add('neg');
 }
@@ -363,7 +412,7 @@ function renderHistory(){
     b.querySelector('.chip').textContent=sh.type;
     b.querySelector('.d b').textContent=fmtDate(sh.date);
     var filled=sh.lines.filter(function(l){return l.filled;}).length;
-    b.querySelector('.d span').textContent=filled+' صنف متجرد';
+    b.querySelector('.d span').textContent='اتجرد '+itemsWord(filled);
     b.querySelector('.n').textContent=sh.total;
     b.addEventListener('click',function(){ detailShiftId=sh.id; go('detail'); });
     list.appendChild(b);
@@ -372,13 +421,14 @@ function renderHistory(){
 
 /* ---------- detail ---------- */
 function cumulativeSold(itemId, shiftId){
-  var tot=0, seen=false;
-  for(var i=0;i<state.shifts.length;i++){
-    var sh=state.shifts[i];
-    sh.lines.forEach(function(l){ if(l.itemId===itemId) tot+=num(l.sold); });
-    if(sh.id===shiftId){ seen=true; break; }
+  var idx=-1;
+  for(var i=0;i<state.shifts.length;i++){ if(state.shifts[i].id===shiftId){ idx=i; break; } }
+  if(idx<0) return 0;
+  var tot=0;
+  for(var j=idx;j<state.shifts.length;j++){
+    state.shifts[j].lines.forEach(function(l){ if(l.itemId===itemId) tot+=num(l.sold); });
   }
-  return seen?tot:0;
+  return tot;
 }
 function renderDetail(){
   var sh=state.shifts.filter(function(s){return s.id===detailShiftId;})[0];
@@ -387,7 +437,7 @@ function renderDetail(){
   var rows=sh.lines.filter(function(l){return l.filled;});
   var html='<div class="card">'+
       '<div class="row"><div style="flex:1"><h2 style="font-size:18px">'+fmtDate(sh.date)+'</h2>'+
-      '<div class="hint" style="margin:2px 0 0">وردية '+sh.type+' · '+rows.length+' صنف</div></div>'+
+      '<div class="hint" style="margin:2px 0 0">وردية '+sh.type+' · '+itemsWord(rows.length)+'</div></div>'+
       '<div style="text-align:left"><div style="font-size:12px;color:var(--muted)">إجمالي المباع</div>'+
       '<div style="font-size:26px;font-weight:800">'+sh.total+'</div></div></div></div>';
   if(!rows.length){
@@ -397,8 +447,8 @@ function renderDetail(){
     rows.forEach(function(l){
       var cum=cumulativeSold(l.itemId,sh.id);
       html+='<div class="dl"><div style="flex:1;min-width:0"><div class="nm">'+esc(l.name)+'</div>'+
-        '<div class="meta">أول '+l.open+' · إضافة '+l.added+' · آخر '+l.close+' · إجمالي البيع '+cum+'</div></div>'+
-        '<div class="sold pos">'+l.sold+'</div></div>';
+        '<div class="meta">أول الوردية '+iso(l.open)+' · إضافة '+iso(l.added)+' · آخر الوردية '+iso(l.close)+' · إجمالي البيع '+iso(cum)+'</div></div>'+
+        '<div class="sold pos num">'+l.sold+'</div></div>';
     });
     html+='</div>';
   }
@@ -409,7 +459,11 @@ function renderDetail(){
   $('backToHistory').addEventListener('click',function(){ go('history'); });
   $('delShift').addEventListener('click',function(){
     if(!confirm('تمسح جرد '+fmtDate(sh.date)+' ('+sh.type+')؟ مش هينفع نرجّعه.')) return;
+    var wasNewest = state.shifts.length>0 && state.shifts[0].id===sh.id;
     state.shifts=state.shifts.filter(function(s){return s.id!==sh.id;});
+    if(wasNewest && state.draft){
+      state.items.forEach(function(it){ if(state.draft.lines[it.id]) state.draft.lines[it.id].open=carried(it.id); });
+    }
     save(); toast('اتمسحت'); go('history');
   });
 }
@@ -482,11 +536,11 @@ function toast(msg){
 
 /* ---------- events ---------- */
 $('dateInput').addEventListener('change',function(){
-  state.draft.date=this.value||todayISO(); save();
+  state.draft.date=this.value||todayISO(); state.draft.manual=true; save();
 });
 $('typeSeg').addEventListener('click',function(e){
   var b=e.target.closest('button'); if(!b) return;
-  state.draft.type=b.dataset.type; save(); renderEntry();
+  state.draft.type=b.dataset.type; state.draft.manual=true; save(); renderEntry();
 });
 $('searchInput').addEventListener('input',function(){ search=this.value; renderEntry(); });
 
@@ -494,9 +548,10 @@ $('entryList').addEventListener('input',function(e){
   var inp=e.target; if(!inp.dataset||!inp.dataset.k) return;
   var row=inp.closest('.item'); if(!row) return;
   var id=row.dataset.id, l=state.draft.lines[id];
-  var v=inp.value;
-  l[inp.dataset.k] = (v==='')?'':num(v);
-  saveSoon();
+  var v=normalizeDigits(inp.value);
+  if(inp.value!==v) inp.value=v;
+  l[inp.dataset.k] = (v==='')?'':Number(v);
+  save();
   paintSold(row,soldOf(l));
   updateTotal();
 });
@@ -506,6 +561,11 @@ $('saveBtn').addEventListener('click',function(){
   var filled=state.items.filter(function(it){return lineFilled(d.lines[it.id]);});
   if(!filled.length){ toast('اكتب آخر الوردية لصنف واحد على الأقل'); return; }
   if(!d.date){ toast('اختار التاريخ'); return; }
+  var neg=filled.filter(function(it){ return soldOf(d.lines[it.id])<0; });
+  if(neg.length){
+    var nm=neg.slice(0,3).map(function(it){ return it.name; }).join('، ')+(neg.length>3?' وغيرهم':'');
+    if(!confirm('المباع سالب في '+neg.length+' صنف ('+nm+').\nيعني آخر الوردية أكبر من أول الوردية + الإضافة.\nتحفظ زي ما هو؟')) return;
+  }
   var lines=state.items.map(function(it){
     var l=d.lines[it.id]||{};
     var sold=soldOf(l);
@@ -514,10 +574,15 @@ $('saveBtn').addEventListener('click',function(){
   });
   var total=lines.reduce(function(a,l){return a+(l.filled?l.sold:0);},0);
   var shift={id:uid('s'),date:d.date,type:d.type,savedAt:new Date().toISOString(),lines:lines,total:total};
+  var oldDraft=d;
   state.shifts.unshift(shift);
   state.draft=null;
   startDraft();
-  save();
+  if(!save()){
+    state.shifts.shift(); state.draft=oldDraft;
+    alert('الحفظ فشل، الوردية مش اتحفظت. جرّب تقفل التطبيقات التانية وتعيد.');
+    return;
+  }
   detailShiftId=shift.id;
   toast('اتحفظت الوردية ✓');
   go('detail');
@@ -561,6 +626,20 @@ $('installBtn').addEventListener('click',function(){
   deferredPrompt.userChoice.then(function(){ deferredPrompt=null; $('installBtn').hidden=true; });
 });
 window.addEventListener('appinstalled',function(){ $('installBtn').hidden=true; });
+
+window.addEventListener('storage',function(e){
+  if(e.key!==KEY) return;
+  clearTimeout(saveTimer);
+  state=load(); ensureDraft();
+  go(screen);
+});
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden) return;
+  if(screen!=='entry') return;
+  var before=state.draft?state.draft.date:null;
+  ensureDraft();
+  if(state.draft && state.draft.date!==before) renderEntry();
+});
 
 /* ---------- boot ---------- */
 state=load();
