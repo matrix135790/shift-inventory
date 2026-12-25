@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>جرد الوردية</title>
+<meta name="description" content="جرد السجائر لكل وردية">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="جرد الوردية">
+<style>
+:root{
+  --bg:#eef2f1; --card:#ffffff; --ink:#10201d; --muted:#5d6f6c; --line:#d9e2e0;
+  --accent:#0f766e; --accent-2:#0b5c56; --accent-ink:#ffffff;
+  --pos:#0f766e; --neg:#b42318; --chip:#e6f2f0;
+  --radius:14px; --shadow:0 1px 2px rgba(16,32,29,.08), 0 6px 18px rgba(16,32,29,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0c1211; --card:#161f1e; --ink:#e8f0ee; --muted:#9db0ac; --line:#26332f;
+    --accent:#19b3a3; --accent-2:#12a091; --accent-ink:#04211d;
+    --pos:#3ddbc6; --neg:#ff8b7d; --chip:#1d2b28;
+    --shadow:0 1px 2px rgba(0,0,0,.5), 0 6px 18px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Naskh Arabic","Geeza Pro",Arial,sans-serif;
+  font-size:17px; line-height:1.45;
+  padding-bottom:calc(150px + env(safe-area-inset-bottom));
+}
+h1,h2,h3{margin:0;font-weight:700}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.hdr{
+  position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:10px;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px; background:var(--accent); color:var(--accent-ink);
+  box-shadow:0 1px 0 rgba(0,0,0,.08);
+}
+.hdr h1{font-size:20px; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.hdr .sub{font-size:13px; opacity:.9; font-weight:500}
+.iconbtn{
+  background:rgba(255,255,255,.16); border:0; color:inherit; border-radius:12px;
+  min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; font-size:20px;
+}
+main{padding:12px 12px 0}
+.card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:12px; margin-bottom:12px}
+.row{display:flex; gap:10px; align-items:center}
+.row.wrap{flex-wrap:wrap}
+.spacer{flex:1}
+label.blk{display:block; font-size:13px; color:var(--muted); margin-bottom:4px}
+input[type=date],input[type=text],input[type=number],input[type=search]{
+  width:100%; min-height:48px; padding:8px 12px; border:1px solid var(--line); border-radius:12px;
+  background:var(--card); color:var(--ink); font-size:17px;
+}
+input[type=number]{-moz-appearance:textfield; appearance:textfield; text-align:center; font-size:20px; font-weight:700}
+input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input:focus-visible,button:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+.seg{display:flex; gap:8px}
+.seg button{
+  flex:1; min-height:48px; border-radius:12px; border:1px solid var(--line); background:var(--card); font-weight:600;
+}
+.seg button[aria-pressed="true"]{background:var(--accent); color:var(--accent-ink); border-color:var(--accent)}
+.btn{
+  border:0; border-radius:12px; min-height:50px; padding:0 18px; font-weight:700; font-size:17px;
+  background:var(--accent); color:var(--accent-ink);
+}
+.btn.ghost{background:var(--card); color:var(--ink); border:1px solid var(--line)}
+.btn.small{min-height:44px; padding:0 12px; font-size:15px}
+.btn.danger{background:transparent; color:var(--neg); border:1px solid var(--neg)}
+.item{
+  background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow);
+  padding:10px 12px; margin-bottom:10px;
+}
+.item-head{display:flex; align-items:center; gap:10px; margin-bottom:8px}
+.idx{min-width:26px; height:26px; border-radius:8px; background:var(--chip); color:var(--muted);
+  display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:700}
+.nm{font-weight:700; font-size:18px; flex:1; min-width:0}
+.sold{font-size:14px; font-weight:700; padding:4px 10px; border-radius:999px; background:var(--chip); color:var(--muted); white-space:nowrap}
+.sold.pos{background:var(--chip); color:var(--pos)}
+.sold.neg{background:#fdecea; color:var(--neg)}
+@media (prefers-color-scheme: dark){ .sold.neg{background:#3a1d1a} }
+.fields{display:grid; grid-template-columns:1.15fr 1fr .85fr; gap:8px}
+.f{display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted)}
+.f input{min-height:50px}
+.f.first input{font-size:18px; font-weight:600; color:var(--muted)}
+.bar{
+  position:fixed; left:0; right:0; bottom:calc(62px + env(safe-area-inset-bottom)); z-index:25;
+  background:var(--card); border-top:1px solid var(--line); padding:10px 12px;
+  display:flex; gap:12px; align-items:center; box-shadow:0 -6px 18px rgba(0,0,0,.06);
+}
+.bar .tot{display:flex; flex-direction:column; line-height:1.15}
+.bar .tot b{font-size:24px}
+.bar .tot span{font-size:12px; color:var(--muted)}
+.bar .btn{flex:1; max-width:220px}
+nav.tabs{
+  position:fixed; left:0; right:0; bottom:0; z-index:26; display:flex;
+  background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom);
+}
+nav.tabs button{
+  flex:1; border:0; background:transparent; color:var(--muted); min-height:62px; font-size:12px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-weight:600;
+}
+nav.tabs button .ic{font-size:20px; line-height:1}
+nav.tabs button[aria-current="page"]{color:var(--accent)}
+.shiftrow{display:flex; align-items:center; gap:10px; width:100%; text-align:right; background:var(--card);
+  border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:12px; margin-bottom:10px}
+.shiftrow .d{flex:1; min-width:0}
+.shiftrow .d b{display:block; font-size:17px}
+.shiftrow .d span{font-size:13px; color:var(--muted)}
+.chip{font-size:12px; font-weight:700; padding:4px 9px; border-radius:999px; background:var(--chip); color:var(--accent)}
+.chip.m{background:#fff4e5; color:#9a5b00}
+@media (prefers-color-scheme: dark){ .chip.m{background:#33260f; color:#ffc06b} }
+.shiftrow .n{font-size:20px; font-weight:800; min-width:44px; text-align:left}
+.empty{text-align:center; color:var(--muted); padding:34px 12px; font-size:15px}
+.dl{display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--line)}
+.dl:last-child{border-bottom:0}
+.dl .nm{font-size:16px}
+.dl .meta{font-size:12px; color:var(--muted); font-weight:500}
+.tools{display:flex; gap:6px}
+.mini{min-width:40px; min-height:40px; border-radius:10px; border:1px solid var(--line); background:var(--card); font-size:16px}
+.mini[aria-pressed="true"]{background:var(--chip); border-color:var(--accent); color:var(--accent)}
+.hint{font-size:13px; color:var(--muted); margin:8px 2px}
+.toast{
+  position:fixed; bottom:calc(140px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%) translateY(20px);
+  background:#10201d; color:#fff; padding:12px 18px; border-radius:12px; font-size:15px; font-weight:600;
+  opacity:0; pointer-events:none; transition:.2s; z-index:60; max-width:90vw; text-align:center;
+}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+.install{display:none; margin:0 0 12px}
+.install.show{display:block}
+</style>
+</head>
+<body>
+<header class="hdr">
+  <button class="iconbtn" id="backBtn" hidden aria-label="رجوع">&#8594;</button>
+  <div style="flex:1;min-width:0">
+    <h1 id="title">جرد الوردية</h1>
+    <div class="sub" id="subtitle">جرد جديد</div>
+  </div>
+  <button class="iconbtn" id="installBtn" hidden aria-label="ثبّت التطبيق">&#8681;</button>
+</header>
+
+<main>
+  <!-- ENTRY -->
+  <section id="s-entry">
+    <div class="card">
+      <div class="row" style="gap:12px">
+        <div style="flex:1">
+          <label class="blk" for="dateInput">التاريخ</label>
+          <input type="date" id="dateInput">
+        </div>
+      </div>
+      <div style="margin-top:10px">
+        <label class="blk">الوردية</label>
+        <div class="seg" id="typeSeg">
+          <button type="button" data-type="صباحية">صباحية</button>
+          <button type="button" data-type="مسائية">مسائية</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:10px 12px">
+      <input type="search" id="searchInput" placeholder="دور على صنف…" autocomplete="off">
+      <div class="hint" id="carryHint"></div>
+    </div>
+
+    <div id="entryList"></div>
+    <div class="hint" style="text-align:center;padding-bottom:8px">اكتب «آخر الوردية» بس، والباقي بيتحسب لوحده.</div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="s-history" hidden>
+    <div id="historyList"></div>
+  </section>
+
+  <!-- DETAIL -->
+  <section id="s-detail" hidden>
+    <div id="detailBody"></div>
+  </section>
+
+  <!-- ITEMS -->
+  <section id="s-items" hidden>
+    <div class="card">
+      <label class="blk" for="newItemInput">صنف جديد</label>
+      <div class="row">
+        <input type="text" id="newItemInput" placeholder="اسم الصنف" autocomplete="off">
+        <button class="btn small" id="addItemBtn" style="min-width:96px">أضف</button>
+      </div>
+    </div>
+    <div class="card" style="padding:8px 12px">
+      <div class="row">
+        <span class="nm" style="font-size:15px">إظهار الأصناف المخفية</span>
+        <span class="spacer"></span>
+        <button class="mini" id="showHiddenBtn" aria-pressed="false">&#128065;</button>
+      </div>
+    </div>
+    <div id="itemsList"></div>
+  </section>
+</main>
+
+<div class="bar" id="actionBar">
+  <div class="tot"><b id="grandTotal">0</b><span>إجمالي المباع</span></div>
+  <button class="btn" id="saveBtn">حفظ الوردية</button>
+</div>
+
+<nav class="tabs">
+  <button type="button" data-screen="entry" aria-current="page"><span class="ic">&#128203;</span>جرد</button>
+  <button type="button" data-screen="history"><span class="ic">&#128337;</span>الورديات</button>
+  <button type="button" data-screen="items"><span class="ic">&#9881;</span>الأصناف</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+var KEY='shiftInventory.v1';
+var DEFAULT_NAMES=["كليوباترا","بوكس","ال ام أحمر","ال ام ازرق","ال ام أبيض","ال ام توت","وينستون أحمر","وينستون أزرق","وينستون توت","كابتن بالك أحمر قديم","كابتن بالك أزرق قديم","كابتن بالك أحمر جديد","كاريال أحمر","كاريال أزرق","اي بي عادية","اي بي سوبر","اتش بي","تارجت أحمر","شمالن أحمر","شمالن أزرق","مانشيستر سلفر","مانشيستر أحمر","مانشيستر خط أحمر","مانشيستر خط أزرق","كومباكت جولد","كومباكت أسود","كومباكت أزرق","بن أزرق","ار چي دي","ال إن أحمر","مشكل ٢٥","ميريت أصفر","جمل","مارلبورو أحمر","مارلبورو أبيض","كرافت أحمر","كرافت أبيض","فواكه","قص ٣٠","قص ٤٠","قص ٥٠"];
+var AR_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+
+var state, screen='entry', detailShiftId=null, search='', showHidden=false, deferredPrompt=null;
+
+function $(id){return document.getElementById(id);}
+function load(){
+  var s=null;
+  try{s=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){s=null;}
+  if(!s||!s.items||!s.items.length){
+    s={items:DEFAULT_NAMES.map(function(n,i){return {id:'i'+(i+1),name:n,hidden:false};}),shifts:[],draft:null};
+  }
+  s.shifts=s.shifts||[];
+  s.draft=s.draft||null;
+  s.items.forEach(function(it){ if(typeof it.hidden!=='boolean') it.hidden=false; });
+  return s;
+}
+function save(){ try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){} }
+var saveTimer=null;
+function saveSoon(){ clearTimeout(saveTimer); saveTimer=setTimeout(save,250); }
+
+function pad(n){return String(n).length<2?'0'+n:String(n);}
+function todayISO(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function fmtDate(iso){
+  if(!iso) return '';
+  var p=iso.split('-').map(Number);
+  if(p.length<3||!p[0]) return iso;
+  return p[2]+' '+AR_MONTHS[p[1]-1]+' '+p[0];
+}
+function uid(prefix){return prefix+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+function num(v){var n=Number(v);return isFinite(n)?n:0;}
+
+function soldOf(l){
+  if(!l||l.close===''||l.close===null||l.close===undefined) return null;
+  return num(l.open)+num(l.added)-num(l.close);
+}
+function lineFilled(l){ return !!l && l.close!=='' && l.close!==null && l.close!==undefined; }
+
+function startDraft(){
+  var last=state.shifts[0];
+  var prev={};
+  if(last){ last.lines.forEach(function(l){ prev[l.itemId]=l.close; }); }
+  var h=new Date().getHours();
+  var lines={};
+  state.items.forEach(function(it){
+    lines[it.id]={open:(prev[it.id]===null||prev[it.id]===undefined)?0:prev[it.id],added:0,close:''};
+  });
+  state.draft={date:todayISO(),type:(h>=14||h<6)?'مسائية':'صباحية',lines:lines,startedAt:new Date().toISOString()};
+  save();
+}
+function ensureDraft(){
+  if(!state.draft) startDraft();
+  state.items.forEach(function(it){
+    if(!state.draft.lines[it.id]) state.draft.lines[it.id]={open:0,added:0,close:''};
+  });
+}
+
+/* ---------- entry ---------- */
+function renderEntry(){
+  ensureDraft();
+  var d=state.draft;
+  $('dateInput').value=d.date;
+  Array.prototype.forEach.call($('typeSeg').children,function(b){
+    b.setAttribute('aria-pressed', b.dataset.type===d.type?'true':'false');
+  });
+  var last=state.shifts[0];
+  $('carryHint').textContent = last
+    ? ('أول الوردية متحوّل من وردية '+fmtDate(last.date)+' ('+last.type+'). عدّله لو فيه فرق.')
+    : 'أول وردية: اكتب أول الوردية وإضافة لو فيه.';
+
+  var list=$('entryList');
+  list.innerHTML='';
+  var q=search.trim();
+  state.items.forEach(function(it,idx){
+    if(it.hidden) return;
+    if(q && it.name.indexOf(q)===-1) return;
+    var l=d.lines[it.id];
+    var sold=soldOf(l);
+    var el=document.createElement('div');
+    el.className='item';
+    el.dataset.id=it.id;
+    el.innerHTML=
+      '<div class="item-head">'+
+        '<span class="idx">'+(idx+1)+'</span>'+
+        '<span class="nm"></span>'+
+        '<span class="sold" data-sold></span>'+
+      '</div>'+
+      '<div class="fields">'+
+        '<label class="f"><span>آخر الوردية</span><input type="number" inputmode="numeric" min="0" step="1" data-k="close" aria-label="آخر الوردية"></label>'+
+        '<label class="f first"><span>أول الوردية</span><input type="number" inputmode="numeric" min="0" step="1" data-k="open" aria-label="أول الوردية"></label>'+
+        '<label class="f first"><span>إضافة</span><input type="number" inputmode="numeric" min="0" step="1" data-k="added" aria-label="إضافة"></label>'+
+      '</div>';
+    el.querySelector('.nm').textContent=it.name;
+    el.querySelector('[data-k="close"]').value = l.close===''?'':l.close;
+    el.querySelector('[data-k="open"]').value = l.open===''?'':l.open;
+    el.querySelector('[data-k="added"]').value = l.added===''?'':l.added;
+    paintSold(el,sold);
+    list.appendChild(el);
+  });
+  if(!list.children.length){
+    list.innerHTML='<div class="empty">مفيش صنف بالاسم ده.</div>';
+  }
+  updateTotal();
+}
+function paintSold(el,sold){
+  var s=el.querySelector('[data-sold]');
+  s.classList.remove('pos','neg');
+  if(sold===null){ s.textContent='—'; return; }
+  s.textContent='المباع '+sold;
+  if(sold>0) s.classList.add('pos');
+  else if(sold<0) s.classList.add('neg');
+}
+function updateTotal(){
+  var d=state.draft, tot=0, any=false;
+  state.items.forEach(function(it){
+    var s=soldOf(d.lines[it.id]);
+    if(s!==null){ tot+=s; any=true; }
+  });
+  $('grandTotal').textContent = any? tot : '0';
+}
+
+/* ---------- history ---------- */
+function renderHistory(){
+  var list=$('historyList');
+  list.innerHTML='';
+  if(!state.shifts.length){
+    list.innerHTML='<div class="empty">لسه مفيش ورديات محفوظة.<br>ابدأ جرد من تاب «جرد».</div>';
+    return;
+  }
+  state.shifts.forEach(function(sh){
+    var b=document.createElement('button');
+    b.type='button';
+    b.className='shiftrow';
+    b.innerHTML='<span class="chip '+(sh.type==='مسائية'?'m':'')+'"></span>'+
+      '<span class="d"><b></b><span></span></span>'+
+      '<span class="n"></span>';
+    b.querySelector('.chip').textContent=sh.type;
+    b.querySelector('.d b').textContent=fmtDate(sh.date);
+    var filled=sh.lines.filter(function(l){return l.filled;}).length;
+    b.querySelector('.d span').textContent=filled+' صنف متجرد';
+    b.querySelector('.n').textContent=sh.total;
+    b.addEventListener('click',function(){ detailShiftId=sh.id; go('detail'); });
+    list.appendChild(b);
+  });
+}
+
+/* ---------- detail ---------- */
+function cumulativeSold(itemId, shiftId){
+  var tot=0, seen=false;
+  for(var i=0;i<state.shifts.length;i++){
+    var sh=state.shifts[i];
+    sh.lines.forEach(function(l){ if(l.itemId===itemId) tot+=num(l.sold); });
+    if(sh.id===shiftId){ seen=true; break; }
+  }
+  return seen?tot:0;
+}
+function renderDetail(){
+  var sh=state.shifts.filter(function(s){return s.id===detailShiftId;})[0];
+  var box=$('detailBody');
+  if(!sh){ box.innerHTML='<div class="empty">الوردية مش موجودة.</div>'; return; }
+  var rows=sh.lines.filter(function(l){return l.filled;});
+  var html='<div class="card">'+
+      '<div class="row"><div style="flex:1"><h2 style="font-size:18px">'+fmtDate(sh.date)+'</h2>'+
+      '<div class="hint" style="margin:2px 0 0">وردية '+sh.type+' · '+rows.length+' صنف</div></div>'+
+      '<div style="text-align:left"><div style="font-size:12px;color:var(--muted)">إجمالي المباع</div>'+
+      '<div style="font-size:26px;font-weight:800">'+sh.total+'</div></div></div></div>';
+  if(!rows.length){
+    html+='<div class="empty">الوردية دي متسجلة بأصفار.</div>';
+  } else {
+    html+='<div class="card" style="padding:4px 12px">';
+    rows.forEach(function(l){
+      var cum=cumulativeSold(l.itemId,sh.id);
+      html+='<div class="dl"><div style="flex:1;min-width:0"><div class="nm">'+esc(l.name)+'</div>'+
+        '<div class="meta">أول '+l.open+' · إضافة '+l.added+' · آخر '+l.close+' · إجمالي البيع '+cum+'</div></div>'+
+        '<div class="sold pos">'+l.sold+'</div></div>';
+    });
+    html+='</div>';
+  }
+  html+='<div class="row" style="gap:10px;margin-bottom:14px">'+
+    '<button class="btn ghost small" id="delShift" style="flex:1">مسح الوردية</button>'+
+    '<button class="btn small" id="backToHistory" style="flex:1">كل الورديات</button></div>';
+  box.innerHTML=html;
+  $('backToHistory').addEventListener('click',function(){ go('history'); });
+  $('delShift').addEventListener('click',function(){
+    if(!confirm('تمسح جرد '+fmtDate(sh.date)+' ('+sh.type+')؟ مش هينفع نرجّعه.')) return;
+    state.shifts=state.shifts.filter(function(s){return s.id!==sh.id;});
+    save(); toast('اتمسحت'); go('history');
+  });
+}
+function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+
+/* ---------- items ---------- */
+function renderItems(){
+  var list=$('itemsList');
+  list.innerHTML='';
+  var items=state.items.filter(function(it){return showHidden||!it.hidden;});
+  items.forEach(function(it){
+    var i=state.items.indexOf(it);
+    var el=document.createElement('div');
+    el.className='card';
+    el.style.padding='8px 10px';
+    el.innerHTML='<div class="row">'+
+      '<input type="text" class="nmInput" value="'+esc(it.name)+'" aria-label="اسم الصنف">'+
+      '<div class="tools">'+
+        '<button class="mini" data-act="up" aria-label="فوق">&#9650;</button>'+
+        '<button class="mini" data-act="down" aria-label="تحت">&#9660;</button>'+
+        '<button class="mini" data-act="hide" aria-label="إخفاء" aria-pressed="'+(it.hidden?'true':'false')+'">'+(it.hidden?'&#128065;':'&#128584;')+'</button>'+
+      '</div></div>';
+    var inp=el.querySelector('.nmInput');
+    inp.addEventListener('change',function(){
+      var v=inp.value.trim();
+      if(!v){ inp.value=it.name; return; }
+      it.name=v; save(); toast('اتغيّر الاسم');
+    });
+    el.querySelector('[data-act="up"]').addEventListener('click',function(){ moveItem(i,-1); });
+    el.querySelector('[data-act="down"]').addEventListener('click',function(){ moveItem(i,1); });
+    el.querySelector('[data-act="hide"]').addEventListener('click',function(){
+      it.hidden=!it.hidden; save(); renderItems();
+    });
+    list.appendChild(el);
+  });
+  if(!items.length) list.innerHTML='<div class="empty">مفيش أصناف ظاهرة.</div>';
+}
+function moveItem(i,dir){
+  var j=i+dir;
+  if(j<0||j>=state.items.length) return;
+  var t=state.items[i]; state.items[i]=state.items[j]; state.items[j]=t;
+  save(); renderItems();
+}
+
+/* ---------- nav ---------- */
+var TITLES={entry:['جرد الوردية','جرد جديد'],history:['الورديات','السجل'],detail:['وردية','تفاصيل'],items:['الأصناف','تعديل']};
+function go(name){
+  screen=name;
+  ['entry','history','detail','items'].forEach(function(s){ $('s-'+s).hidden = (s!==name); });
+  $('title').textContent=TITLES[name][0];
+  $('subtitle').textContent=TITLES[name][1];
+  $('backBtn').hidden = (name==='entry');
+  $('actionBar').style.display = (name==='entry')?'flex':'none';
+  Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'),function(b){
+    if(b.dataset.screen===name) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+  });
+  document.body.style.paddingBottom = (name==='entry')?'calc(150px + env(safe-area-inset-bottom))':'calc(80px + env(safe-area-inset-bottom))';
+  if(name==='entry') renderEntry();
+  if(name==='history') renderHistory();
+  if(name==='detail') renderDetail();
+  if(name==='items') renderItems();
+  window.scrollTo(0,0);
+}
+
+var toastTimer=null;
+function toast(msg){
+  var t=$('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove('show');},2200);
+}
+
+/* ---------- events ---------- */
+$('dateInput').addEventListener('change',function(){
+  state.draft.date=this.value||todayISO(); save();
+});
+$('typeSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b) return;
+  state.draft.type=b.dataset.type; save(); renderEntry();
+});
+$('searchInput').addEventListener('input',function(){ search=this.value; renderEntry(); });
+
+$('entryList').addEventListener('input',function(e){
+  var inp=e.target; if(!inp.dataset||!inp.dataset.k) return;
+  var row=inp.closest('.item'); if(!row) return;
+  var id=row.dataset.id, l=state.draft.lines[id];
+  var v=inp.value;
+  l[inp.dataset.k] = (v==='')?'':num(v);
+  saveSoon();
+  paintSold(row,soldOf(l));
+  updateTotal();
+});
+
+$('saveBtn').addEventListener('click',function(){
+  var d=state.draft;
+  var filled=state.items.filter(function(it){return lineFilled(d.lines[it.id]);});
+  if(!filled.length){ toast('اكتب آخر الوردية لصنف واحد على الأقل'); return; }
+  if(!d.date){ toast('اختار التاريخ'); return; }
+  var lines=state.items.map(function(it){
+    var l=d.lines[it.id]||{};
+    var sold=soldOf(l);
+    return {itemId:it.id,name:it.name,open:num(l.open),added:num(l.added),
+      close:lineFilled(l)?num(l.close):null,sold:sold===null?0:sold,filled:sold!==null};
+  });
+  var total=lines.reduce(function(a,l){return a+(l.filled?l.sold:0);},0);
+  var shift={id:uid('s'),date:d.date,type:d.type,savedAt:new Date().toISOString(),lines:lines,total:total};
+  state.shifts.unshift(shift);
+  state.draft=null;
+  startDraft();
+  save();
+  detailShiftId=shift.id;
+  toast('اتحفظت الوردية ✓');
+  go('detail');
+});
+
+$('newItemInput').addEventListener('keydown',function(e){ if(e.key==='Enter'){ addItem(); } });
+$('addItemBtn').addEventListener('click',addItem);
+function addItem(){
+  var inp=$('newItemInput'); var v=inp.value.trim();
+  if(!v){ inp.focus(); return; }
+  state.items.push({id:uid('i'),name:v,hidden:false});
+  inp.value='';
+  save();
+  if(state.draft) state.draft.lines[state.items[state.items.length-1].id]={open:0,added:0,close:''};
+  save(); renderItems(); toast('اتضاف');
+}
+$('showHiddenBtn').addEventListener('click',function(){
+  showHidden=!showHidden;
+  this.setAttribute('aria-pressed',showHidden?'true':'false');
+  renderItems();
+});
+
+$('backBtn').addEventListener('click',function(){
+  if(screen==='detail'){ go('history'); return; }
+  go('entry');
+});
+Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'),function(b){
+  b.addEventListener('click',function(){
+    var s=b.dataset.screen;
+    if(s==='history'&&screen==='detail'){ go('history'); return; }
+    go(s);
+  });
+});
+
+window.addEventListener('beforeinstallprompt',function(e){
+  e.preventDefault(); deferredPrompt=e; $('installBtn').hidden=false;
+});
+$('installBtn').addEventListener('click',function(){
+  if(!deferredPrompt){ toast('من قائمة المتصفح: إضافة إلى الشاشة الرئيسية'); return; }
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(function(){ deferredPrompt=null; $('installBtn').hidden=true; });
+});
+window.addEventListener('appinstalled',function(){ $('installBtn').hidden=true; });
+
+/* ---------- boot ---------- */
+state=load();
+ensureDraft();
+save();
+go('entry');
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  });
+}
+})();
+</script>
+</body>
+</html>
