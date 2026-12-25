@@ -234,7 +234,8 @@ html[data-theme="dark"] .toast{background:#e9f1ef; color:#10201d}
 .ledger tbody th{font-weight:700}
 .ledger tbody tr:nth-child(even){background:var(--input-bg)}
 .ledger tbody td:last-child,.ledger tfoot td:last-child{color:var(--accent);font-weight:800}
-.ledger tfoot th,.ledger tfoot td{background:var(--accent-soft);border-bottom:0;font-size:13px;font-weight:800;padding-top:10px;padding-bottom:10px}
+.ledger tfoot th,.ledger tfoot td{background:var(--accent-soft);border-bottom:0;font-size:11px;font-weight:800;padding-top:10px;padding-bottom:10px}
+.ledger tfoot td{font-size:10px;direction:ltr;unicode-bidi:isolate;color:var(--accent)}
 .ledger .l-blank{color:var(--muted)!important}
 .ledger .l-neg{color:var(--neg)!important;font-weight:800}
 .ledger-meta{margin:0 3px 10px}
@@ -447,12 +448,12 @@ function migrateOld(){
       var filled=!!l.filled;
       return {itemId:l.itemId, name:l.name, open:num(l.open), added:num(l.added),
         close:(l.close===null||l.close===undefined)?null:num(l.close),
-        sold:num(l.sold), filled:filled, buy:0, sell:0, money:0, profit:0};
+        sold:num(l.sold), filled:filled, sell:0, money:0};
     });
     var q=0, c=0;
     lines.forEach(function(l){ if(l.filled){ q+=l.sold; c++; } });
     return {id:sh.id||uid('s'), date:sh.date, type:sh.type, savedAt:sh.savedAt||new Date().toISOString(),
-      lines:lines, totals:{qty:q, money:0, profit:0, counted:c}, noPrices:true};
+      lines:lines, totals:{qty:q, money:0, counted:c}, noPrices:true};
   });
   return {items:items, shifts:shifts, draft:null};
 }
@@ -468,18 +469,13 @@ function normalize(s){
       var line={itemId:l.itemId, name:l.name, open:num(l.open), added:num(l.added),
         close:(l.close===null||l.close===undefined)?null:num(l.close),
         sold:num(l.sold), filled:!!l.filled, sell:num(l.sell), money:num(l.money)};
-      if(Object.prototype.hasOwnProperty.call(l,'buy')) line.buy=num(l.buy);
-      if(Object.prototype.hasOwnProperty.call(l,'profit')) line.profit=num(l.profit);
       return line;
     });
     var t=sh.totals||{};
     var totals={qty:num(t.qty), money:num(t.money), counted:num(t.counted)};
-    if(Object.prototype.hasOwnProperty.call(t,'profit')) totals.profit=num(t.profit);
-    var oldProfit=lines.some(function(l){ return Object.prototype.hasOwnProperty.call(l,'buy')||Object.prototype.hasOwnProperty.call(l,'profit'); });
     return {id:sh.id||uid('s'), date:sh.date, type:sh.type||'', savedAt:sh.savedAt||'',
       startedAt:sh.startedAt||'', finishedAt:sh.finishedAt||'',
-      lines:lines, totals:totals, noPrices:!!sh.noPrices,
-      profitIncluded:sh.profitIncluded===undefined?(!sh.noPrices&&oldProfit):!!sh.profitIncluded};
+      lines:lines, totals:totals, noPrices:!!sh.noPrices};
   });
   s.draft=s.draft||null;
   return s;
@@ -682,23 +678,21 @@ function resultData(){
   });
   return {rows:rows, t:t};
 }
-function totalsCard(t, kick, showProfit, meta){
+function totalsCard(t, kick, meta){
   return '<div class="card">'
     +'<div class="kick">'+kick+'</div>'
     +'<div class="total"><span class="tnum">'+fmtNum(t.money)+'</span><span class="tcur">ج.م</span></div>'
     +'<div class="stats">'
-      +(showProfit?'<div class="stat"><b>'+fmtNum(t.profit)+'</b><span>الربح</span></div>':'')
       +'<div class="stat"><b>'+fmtNum(t.qty)+'</b><span>علبة مباعة</span></div>'
       +'<div class="stat"><b>'+fmtNum(t.counted)+'</b><span>صنف متجرد</span></div>'
     +'</div>'
     +(meta?'<div class="cardmeta">'+meta+'</div>':'')
     +'</div>';
 }
-function itemRows(rows, showProfit){
+function itemRows(rows){
   var out='';
   rows.forEach(function(x){
     var meta=iso(fmtNum(x.sold))+' علبة × '+iso(fmtNum(x.sell));
-    if(showProfit) meta+=' · ربح '+iso(fmtNum(x.profit));
     out+='<div class="rrow"><div class="rname">'+esc(x.name)
       +'<div class="rmeta">'+meta+'</div></div>'
       +'<div class="rmoney pos">'+fmtNum(x.money)+'<span style="font-size:12px"> ج.م</span></div></div>';
@@ -715,7 +709,7 @@ function renderResult(){
     var l=lineOf(it.id);
     if(!it.hidden && !counted(l) && (num(l.open)+num(l.added)>0)) uncounted++;
   });
-  var h=totalsCard(r.t,'إجمالي البيع · '+fmtDate(d.date)+(d.startedAt?' · بداية '+fmtTime(d.startedAt):''),false);
+  var h=totalsCard(r.t,'إجمالي البيع · '+fmtDate(d.date)+(d.startedAt?' · بداية '+fmtTime(d.startedAt):''));
   if(noPrice.length){
     h+='<div class="card warncard"><div class="h2">'+fmtNum(noPrice.length)+' صنف من غير سعر بيع</div>'
       +'<div class="note" style="margin:6px 0 0">'+esc(list3(noPrice.map(function(x){return x.name;})))+' — فلوسهم بتتحسب صفر.</div></div>';
@@ -726,7 +720,7 @@ function renderResult(){
   }
   if(moved.length){
     h+='<div class="kick" style="margin:2px 2px 8px">التفصيل · '+itemsWord(moved.length)+'</div>';
-    h+=itemRows(moved,false);
+    h+=itemRows(moved);
   } else {
     h+='<div class="empty">مفيش صنف اتباع في الوردية دي.</div>';
   }
@@ -740,29 +734,45 @@ function ledgerNumber(v, blankLabel){
   return '<td'+(v<0?' class="l-neg"':'')+'><bdi dir="ltr">'+fmtNum(v)+'</bdi></td>';
 }
 function ledgerData(lines, noPrices){
-  var sum=[0,0,0,0,0], known=0, priced=0;
+  var sums=[0,0,0,0,0], known=[false,false,false,false,false], missing=[false,false,false,false,false];
+  var closeCount=0, anyMissingPrice=false;
   var rows=lines.map(function(l){
     var hasClose=l.filled && l.close!==null;
     var hasMoney=hasClose && !noPrices && (l.sold===0 || l.sell>0);
     var values=[num(l.open),num(l.added),hasClose?num(l.close):null,hasClose?num(l.sold):null,hasMoney?num(l.money):null];
-    values.forEach(function(v,i){ if(v!==null) sum[i]+=v; });
-    if(hasClose) known++;
-    if(hasMoney) priced++;
+    for(var i=0;i<5;i++){
+      var v=values[i];
+      if(v===null) continue;
+      known[i]=true;
+      if(i===4){ sums[i]+=v; continue; }
+      if(noPrices || (v!==0 && num(l.sell)<=0)){
+        missing[i]=true;
+        anyMissingPrice=true;
+      } else sums[i]+=v*num(l.sell);
+    }
+    if(hasClose){
+      closeCount++;
+      if((noPrices || (num(l.sold)!==0 && num(l.sell)<=0))){ missing[4]=true; anyMissingPrice=true; }
+    }
     return {name:l.name,values:values};
   });
-  if(!known) sum[2]=sum[3]=null;
-  if(!priced) sum[4]=null;
+  var totals=sums.map(function(v,i){ return known[i]&&!missing[i]?v:null; });
+  if(!closeCount){ totals[2]=totals[3]=null; }
   var notes=[];
-  if(known<lines.length) notes.push('الشرطة في «باقي» معناها الصنف ما اتعدّش، ومش داخل في إجمالي الباقي أو البيع.');
-  if(priced<known) notes.push(noPrices?'الوردية دي اتسجلت قبل إضافة الأسعار.':'الأصناف اللي اتحسب لها بيع من غير سعر مش داخلة في إجمالي الفلوس.');
-  return {rows:rows,totals:sum,notes:notes};
+  if(closeCount<lines.length) notes.push('الشرطة في «باقي» معناها الصنف ما اتعدّش، ومش داخل في إجمالي الباقي أو إجمالي الفلوس.');
+  if(anyMissingPrice) notes.push(noPrices?'الوردية دي اتسجلت قبل إضافة الأسعار.':'قيمة الأعمدة اللي فيها أصناف من غير سعر بيع مش محسوبة.');
+  return {rows:rows,totals:totals,notes:notes};
+}
+function ledgerMoneyNumber(v, blankLabel){
+  if(v===null) return '<td class="l-blank" aria-label="'+blankLabel+'">–</td>';
+  return '<td><bdi dir="ltr">'+fmtNum(v)+'</bdi></td>';
 }
 function ledgerHTML(data){
   if(!data.rows.length) return '<div class="empty">مفيش أصناف مسجلة في الورقة دي.</div>';
   var aria=['','','الصنف ما اتعدّش','المباع مش محسوب','الفلوس مش محسوبة'];
   function cells(values){ return values.map(function(v,i){ return ledgerNumber(v,aria[i]); }).join(''); }
   var rows=data.rows.map(function(l){ return '<tr><th scope="row">'+esc(l.name)+'</th>'+cells(l.values)+'</tr>'; }).join('');
-  var totals='<tr><th scope="row">الإجمالي</th>'+cells(data.totals)+'</tr>';
+  var totals='<tr><th scope="row">الإجمالي (ج.م)</th>'+data.totals.map(function(v,i){ return ledgerMoneyNumber(v,'إجمالي العمود غير محسوب'); }).join('')+'</tr>';
   var h='<div class="ledger-frame"><table class="ledger" aria-label="ورقة الوردية">'
     +'<colgroup><col class="l-name"><col class="l-qty" span="4"><col class="l-money"></colgroup>'
     +'<thead><tr><th scope="col">الصنف</th><th scope="col" aria-label="رصيد أول الوردية">رصيد</th>'
@@ -804,7 +814,6 @@ function renderShift(){
     +(meta?'<div class="cardmeta">'+meta+'</div>':'')+'</div>';
   h+='<button type="button" class="btn ghost small wide ledger-share" id="shareSheetBtn">شارك ورقة الوردية</button>';
   h+=ledgerHTML(ledgerData(sh.lines,sh.noPrices));
-  if(sh.profitIncluded) h+='<p class="note tight">الربح المحفوظ من الوردية القديمة: '+money(sh.totals.profit)+'</p>';
   h+='<div class="row" style="gap:10px;margin:14px 0">'
     +'<button class="btn small" id="shareBtn" style="flex:1">شارك تقرير البيع</button>'
     +'<button class="btn small danger" id="delBtn" style="flex:1">مسح الوردية</button>'
@@ -888,7 +897,7 @@ function saveShift(){
   var t={qty:0, money:0, counted:0};
   lines.forEach(function(l){ if(l.filled){ t.qty+=l.sold; t.money+=l.money; t.counted++; } });
   var nowISO=new Date().toISOString();
-  var shift={id:uid('s'), date:d.date, type:d.type||'', startedAt:d.startedAt||nowISO, finishedAt:nowISO, savedAt:nowISO, lines:lines, totals:t, profitIncluded:false};
+  var shift={id:uid('s'), date:d.date, type:d.type||'', startedAt:d.startedAt||nowISO, finishedAt:nowISO, savedAt:nowISO, lines:lines, totals:t};
   var oldDraft=d;
   state.shifts.unshift(shift);
   state.draft=null; ensureDraft();
@@ -904,9 +913,8 @@ function saveShift(){
 /* ---------- report image ---------- */
 function reportCanvas(sh){
   var rows=sh.lines.filter(function(l){ return l.filled && (l.sold!==0 || l.money!==0); });
-  var showProfit=!!sh.profitIncluded;
   var W=1000, pad=56, rowH=66, headH=545, footH=300;
-  var qtyX=showProfit?390:520, moneyX=showProfit?240:210;
+  var qtyX=520, moneyX=210;
   var H=headH+Math.max(rows.length,1)*rowH+footH;
   var c=document.createElement('canvas'); c.width=W; c.height=H;
   var g=c.getContext('2d');
@@ -928,9 +936,7 @@ function reportCanvas(sh){
   g.fillStyle='#0f766e'; g.font='800 92px '+F;
   g.fillText(fmtNum(sh.totals.money)+' ج.م', W-pad, 330);
   g.fillStyle='#10201d'; g.font='700 32px '+F;
-  var summary=showProfit
-    ? 'الربح '+fmtNum(sh.totals.profit)+' ج.م   ·   '+fmtNum(sh.totals.qty)+' علبة مباعة   ·   '+fmtNum(sh.totals.counted)+' صنف'
-    : fmtNum(sh.totals.qty)+' علبة مباعة   ·   '+fmtNum(sh.totals.counted)+' صنف';
+  var summary=fmtNum(sh.totals.qty)+' علبة مباعة   ·   '+fmtNum(sh.totals.counted)+' صنف';
   g.fillText(summary, W-pad, 412);
   var worked=workedFor(sh);
   if(worked){
@@ -944,7 +950,6 @@ function reportCanvas(sh){
   g.textAlign='center';
   g.fillText('علبة', qtyX, y);
   g.fillText('الفلوس (ج.م)', moneyX, y);
-  if(showProfit) g.fillText('الربح', 80, y);
   rows.forEach(function(x,i){
     var ry=y+40+i*rowH+rowH/2;
     if(i%2===1){ g.fillStyle='#f7faf9'; g.fillRect(pad-18, ry-rowH/2, W-2*pad+36, rowH); }
@@ -954,10 +959,6 @@ function reportCanvas(sh){
     g.fillText(fmtNum(x.sold), qtyX, ry);
     g.fillStyle='#0f766e'; g.font='800 30px '+F;
     g.fillText(fmtNum(x.money), moneyX, ry);
-    if(showProfit){
-      g.fillStyle='#5d6f6c'; g.font='600 28px '+F;
-      g.fillText(fmtNum(x.profit), 80, ry);
-    }
   });
   var fy=headH+Math.max(rows.length,1)*rowH+40;
   g.strokeStyle='#d9e2e0'; g.lineWidth=2;
@@ -997,7 +998,7 @@ function ledgerCanvas(sh){
     var center=top+rowH/2;
     text(label,right,center,800,total?34:29,ink,'right','rtl',355);
     values.forEach(function(v,i){
-      text(v===null?'–':fmtNum(v),x[i],center,total||i===4?800:600,total?34:29,v===null?'#60736f':(v<0?'#ad352d':(i===4?green:ink)),'center','ltr',i===4?148:108);
+      text(v===null?'–':fmtNum(v),x[i],center,total?800:600,total?28:29,v===null?'#60736f':(total||i===4?green:ink),'center','ltr',i===4?148:108);
     });
     rect('#dce8e4',inset,top+rowH-1,width,1);
   }
@@ -1008,7 +1009,7 @@ function ledgerCanvas(sh){
   });
   if(!data.rows.length) text('مفيش أصناف مسجلة',right,start+rowH/2,700,29,ink,'right','rtl');
   rect(soft,inset,iy,width,rowH+2);
-  line('الإجمالي',data.totals,iy,true);
+  line('الإجمالي (ج.م)',data.totals,iy,true);
   data.notes.forEach(function(note,i){ text(note,right,iy+85+i*40,600,24,'#51645f','right','rtl',width-34); });
   return c;
 }
