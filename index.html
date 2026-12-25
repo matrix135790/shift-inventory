@@ -185,6 +185,12 @@ nav.tabs button[aria-current="page"]{color:var(--accent); background:var(--accen
 .shiftrow .d b{display:block; font-size:17px}
 .shiftrow .d span{font-size:13px; color:var(--muted)}
 .shiftrow .n{font-size:19px; font-weight:800; direction:ltr; unicode-bidi:isolate; white-space:nowrap}
+.backup-disclosure{margin-top:14px; border:1px solid var(--line); border-radius:14px; background:var(--card); box-shadow:0 1px 4px rgba(20,47,42,.035); overflow:hidden}
+.backup-disclosure summary{display:flex; align-items:center; min-height:48px; padding:0 14px; font-weight:700; color:var(--muted); cursor:pointer; list-style:none; user-select:none}
+.backup-disclosure summary::-webkit-details-marker{display:none}
+.backup-disclosure summary::after{content:""; width:8px; height:8px; border-left:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(-45deg); margin-right:auto; transition:transform .15s ease}
+.backup-disclosure[open] summary::after{transform:rotate(135deg)}
+.backup-panel{padding:0 14px 14px; border-top:1px solid var(--line)}
 .chip{font-size:12px; font-weight:800; padding:5px 10px; border-radius:999px; background:var(--chip); color:var(--accent); white-space:nowrap}
 .chip.m{background:var(--warn-bg); color:var(--warn)}
 .warncard{border-color:transparent; background:var(--warn-bg); box-shadow:inset 3px 0 0 var(--warn),var(--shadow)}
@@ -528,13 +534,16 @@ function carried(id){
 function newDraft(){
   var lines={};
   state.items.forEach(function(it){ lines[it.id]={open:carried(it.id), added:0, close:''}; });
-  return {date:todayISO(), type:'', lines:lines, step:'open', startedAt:new Date().toISOString()};
+  return {date:todayISO(), type:'', lines:lines, step:'open', startedAt:new Date().toISOString(), typed:{open:{},add:{}}};
 }
 function ensureDraft(){
   if(!state.draft) state.draft=newDraft();
   state.items.forEach(function(it){
     if(!state.draft.lines[it.id]) state.draft.lines[it.id]={open:0, added:0, close:''};
   });
+  if(!state.draft.typed) state.draft.typed={open:{},add:{}};
+  if(!state.draft.typed.open) state.draft.typed.open={};
+  if(!state.draft.typed.add) state.draft.typed.add={};
   if(!state.draft.step) state.draft.step='open';
   return state.draft;
 }
@@ -548,6 +557,32 @@ function draftHasData(){
     if(num(l.open)!==carried(k)) return true;
   }
   return false;
+}
+function countHasTyped(kind){
+  var d=state.draft, touched=d&&d.typed&&d.typed[kind], field=kind==='add'?'added':kind;
+  if(!d||!d.lines||!touched) return false;
+  for(var id in touched){
+    var l=d.lines[id];
+    if(touched[id]&&l&&l[field]!==''&&l[field]!==null&&l[field]!==undefined) return true;
+  }
+  return false;
+}
+function clearCountEntries(kind){
+  var d=state.draft, touched=d&&d.typed&&d.typed[kind], field=kind==='add'?'added':kind;
+  if(!d||!d.lines||!touched) return;
+  for(var id in touched){
+    if(!touched[id]) continue;
+    var l=d.lines[id];
+    if(l&&l[field]!==''&&l[field]!==null&&l[field]!==undefined){
+      l[field]=kind==='open'?carried(id):0;
+    }
+    delete touched[id];
+  }
+  save();
+}
+function backFromCount(kind,to){
+  if(countHasTyped(kind)&&confirm('فيه أرقام لسه مكتوبة، تمسحها ولا تسيبها؟\n\nموافق: امسحها\nإلغاء: سيبها')) clearCountEntries(kind);
+  go(to);
 }
 function refreshDraftDate(){
   var d=state.draft;
@@ -1154,9 +1189,10 @@ function readRestoreFile(file){
 }
 function backupCardHTML(){
   var n=state.shifts.length;
-  return '<div class="card" style="margin-top:12px">'
-    +'<div class="kick">النسخة الاحتياطية</div>'
-    +'<div class="h2">'+(n?'احفظ وردياتك في ملف':'رجّع وردياتك من ملف')+'</div>'
+  return '<details class="backup-disclosure">'
+    +'<summary>نسخة احتياطية</summary>'
+    +'<div class="backup-panel">'
+    +'<div class="h2" style="margin-top:12px">'+(n?'احفظ وردياتك في ملف':'رجّع وردياتك من ملف')+'</div>'
     +'<div class="note" style="margin:8px 0 0">الملف فيه الأصناف وأسعارها وكل الورديات — بيانات بس. البرنامج نفسه مش جواه، هو على اللينك.</div>'
     +'<div class="row" style="gap:10px;margin-top:12px">'
       +'<button class="btn small" id="exportBtn" style="flex:1">احفظ نسخة</button>'
@@ -1164,7 +1200,7 @@ function backupCardHTML(){
     +'</div>'
     +'<button class="btn ghost small wide" id="shareBackupBtn">ابعت النسخة لنفسك على واتساب</button>'
     +'<div class="note tight" style="margin-top:8px">«احفظ نسخة» بتنزّل الملف على التليفون. «رجّع من نسخة» بتفتح ملف النسخة اللي حفظته.</div>'
-    +'</div>';
+    +'</div></details>';
 }
 /* ---------- nav ---------- */
 var SCREENS=['home','open','add','close','result','shifts','shift','items'];
@@ -1204,11 +1240,11 @@ function go(name,a){
     if(b.dataset.screen===name) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
   });
   if(name==='open'){ renderStep('open'); setBar([
-    {id:'barBack', cls:'ghost', label:'رجوع', on:function(){ go('home'); }},
+    {id:'barBack', cls:'ghost', label:'رجوع', on:function(){ backFromCount('open','home'); }},
     {id:'barNext', label:'التالي: الإضافة', on:function(){ go('add'); }}
   ]); }
   if(name==='add'){ renderStep('add'); setBar([
-    {id:'barBack', cls:'ghost', label:'رجوع', on:function(){ go('open'); }},
+    {id:'barBack', cls:'ghost', label:'رجوع', on:function(){ backFromCount('add','open'); }},
     {id:'barNext', label:'التالي: آخر الوردية', on:function(){ go('close'); }}
   ]); }
   if(name==='close'){ renderStep('close'); setBar([
@@ -1249,6 +1285,11 @@ document.addEventListener('input',function(e){
   var d=ensureDraft();
   if(!d.lines[id]) d.lines[id]={open:0, added:0, close:''};
   d.lines[id][k] = (v==='') ? '' : Number(v);
+  if(k==='open'||k==='added'){
+    var countKind=k==='added'?'add':'open';
+    if(v==='') delete d.typed[countKind][id];
+    else d.typed[countKind][id]=true;
+  }
   inp.classList.toggle('filled', v!=='');
   saveSoon();
   if(screen==='open'||screen==='add'||screen==='close') setSub(subFor(screen));
@@ -1331,7 +1372,8 @@ function addItem(){
 
 $('backBtn').addEventListener('click',function(){
   var to=BACK[screen]||'home';
-  go(to);
+  if(screen==='open'||screen==='add') backFromCount(screen,to);
+  else go(to);
 });
 Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'),function(b){
   b.addEventListener('click',function(){ go(b.dataset.screen); });
