@@ -1371,7 +1371,7 @@ function addItem(){
 
 $('backBtn').addEventListener('click',function(){
   var to=BACK[screen]||'home';
-  if(screen==='open'||screen==='add') backFromCount(screen,to);
+  if(screen==='open'||screen==='add'||screen==='close') backFromCount(screen,to);
   else go(to);
 });
 Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'),function(b){
