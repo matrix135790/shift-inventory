@@ -122,6 +122,23 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent); outlin
 .close-ref b{font-size:14px;font-weight:800;direction:ltr;unicode-bidi:isolate;color:var(--muted)}
 .crow.big{border-color:color-mix(in srgb,var(--accent) 18%,var(--line))}
 .crow.big input.cq{width:104px; min-width:104px; max-width:104px; min-height:60px; font-size:26px}
+/* paper-sheet list: every item on one continuous sheet */
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;padding:0}
+.srow{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-bottom:1px solid var(--line)}
+.srow:last-child{border-bottom:0}
+.srow:nth-child(odd){background:color-mix(in srgb,var(--accent) 2.5%,transparent)}
+.srow.shead{min-height:34px;background:var(--accent-soft);color:var(--muted);font-size:12px;font-weight:800}
+.srow.shead .col{width:76px;min-width:76px;text-align:center}
+.srow .nm{flex:1;min-width:0;font-weight:700;font-size:15.5px;line-height:1.25;padding:3px 0}
+.srow .nm .ref{display:block;font-size:11.5px;color:var(--muted);font-weight:700;margin-top:1px}
+.srow input.cq{width:76px;min-width:76px;max-width:76px;min-height:40px;margin:2px 0;text-align:center;font-size:22px;font-weight:800;border:1.5px solid var(--line);border-radius:11px;background:var(--input-bg);color:var(--ink);direction:ltr;flex:none;padding:0}
+.srow input.cq:focus{border-color:var(--accent);background:var(--card);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent)}
+.srow input.cq.filled{border-color:var(--accent);color:var(--accent)}
+.list.sheet .empty{border:0;border-radius:0;background:transparent}
+.search.slim{min-height:44px;font-size:15px;margin-bottom:8px}
+.note.tight{font-size:13px;margin:0 3px 8px;line-height:1.5}
+.cardmeta{margin-top:10px;font-size:13px;color:var(--muted);font-weight:700;line-height:1.6}
+.cardmeta b{color:var(--ink);font-weight:800}
 .empty{text-align:center; color:var(--muted); padding:34px 14px; font-size:15px; background:var(--card); border:1px dashed var(--line); border-radius:16px}
 .bar{
   position:fixed; left:0; right:0; bottom:0; z-index:30; display:flex; gap:10px;
@@ -226,36 +243,21 @@ html[data-theme="dark"] .toast{background:#e9f1ef; color:#10201d}
   <section id="s-home" hidden><div id="homeBody"></div></section>
 
   <section id="s-open" hidden>
-    <div class="card">
-      <div class="row">
-        <div style="flex:1">
-          <label class="lbl" for="dateInput">التاريخ</label>
-          <input type="date" id="dateInput">
-        </div>
-      </div>
-      <div style="margin-top:12px">
-        <label class="lbl">الوردية</label>
-        <div class="seg" id="typeSeg">
-          <button type="button" data-type="صباحية">صباحية</button>
-          <button type="button" data-type="مسائية">مسائية</button>
-        </div>
-      </div>
-    </div>
-    <div class="note" id="carryNote"></div>
-    <input class="search" id="openSearch" type="search" placeholder="دوّر على صنف…" autocomplete="off">
-    <div class="list" id="openList"></div>
+    <div class="note tight" id="carryNote"></div>
+    <input class="search slim" id="openSearch" type="search" placeholder="دوّر على صنف…" autocomplete="off">
+    <div class="list sheet" id="openList"></div>
   </section>
 
   <section id="s-add" hidden>
-    <div class="note">أي علب زودتها أثناء الوردية. لو مفيش، سيبها فاضية وكمّل.</div>
-    <input class="search" id="addSearch" type="search" placeholder="دوّر على صنف…" autocomplete="off">
-    <div class="list" id="addList"></div>
+    <div class="note tight">أي علب زودتها أثناء الوردية. لو مفيش، سيبها فاضية وكمّل.</div>
+    <input class="search slim" id="addSearch" type="search" placeholder="دوّر على صنف…" autocomplete="off">
+    <div class="list sheet" id="addList"></div>
   </section>
 
   <section id="s-close" hidden>
-    <div class="note">اكتب اللي عدّيته في آخر الوردية. الحالي ظاهر جنب كل صنف للمراجعة.</div>
-    <input class="search" id="closeSearch" type="search" placeholder="دوّر على صنف…" autocomplete="off">
-    <div class="list" id="closeList"></div>
+    <div class="note tight">اكتب اللي عدّيته في آخر الوردية. الحالي ظاهر جنب كل صنف.</div>
+    <input class="search slim" id="closeSearch" type="search" placeholder="دوّر على صنف…" autocomplete="off">
+    <div class="list sheet" id="closeList"></div>
   </section>
 
   <section id="s-result" hidden><div id="resultBody"></div></section>
@@ -308,6 +310,56 @@ function fmtDate(s){
   var p=String(s).split('-').map(Number);
   if(p.length<3||!p[0]) return s;
   return p[2]+' '+MONTHS[p[1]-1]+' '+p[0];
+}
+function fmtDayMonth(s){
+  if(!s) return '';
+  var p=String(s).split('-').map(Number);
+  if(p.length<3||!p[0]) return s;
+  return p[2]+' '+MONTHS[p[1]-1];
+}
+function fmtTime(v){
+  if(!v) return '';
+  var d=new Date(v);
+  if(isNaN(d.getTime())) return '';
+  var h=d.getHours(), ap=(h>=12?'م':'ص'), hh=h%12;
+  if(hh===0) hh=12;
+  return hh+':'+pad2(d.getMinutes())+' '+ap;
+}
+function timeRange(sh){
+  var a=fmtTime(sh&&sh.startedAt), b=fmtTime(sh&&(sh.finishedAt||sh.savedAt));
+  if(a&&b&&a!==b) return a+' – '+b;
+  return a||b||'';
+}
+function fmtDuration(ms){
+  if(!(ms>0)) return '';
+  var m=Math.round(ms/60000), h=Math.floor(m/60);
+  m=m%60;
+  var hs='', ms2='';
+  if(h>0) hs = h===1?'ساعة':(h===2?'ساعتين':(h<=10?fmtNum(h)+' ساعات':fmtNum(h)+' ساعة'));
+  if(m>0) ms2 = m===1?'دقيقة':(m===2?'دقيقتين':(m<=10?fmtNum(m)+' دقايق':fmtNum(m)+' دقيقة'));
+  if(hs&&ms2) return hs+' و'+ms2;
+  return hs||ms2||'أقل من دقيقة';
+}
+function workedFor(sh){
+  var a=(sh&&sh.startedAt)?new Date(sh.startedAt).getTime():0;
+  var e=(sh&&(sh.finishedAt||sh.savedAt))?new Date(sh.finishedAt||sh.savedAt).getTime():0;
+  if(!a||!e||e<=a) return '';
+  return fmtDuration(e-a);
+}
+function shiftWhen(sh){
+  var s=fmtDate(sh.date);
+  if(sh.type) s+=' · '+sh.type;
+  var r=timeRange(sh);
+  if(r) s+=' · '+r;
+  return s;
+}
+function shiftMeta(sh){
+  var out=[], a=fmtTime(sh.startedAt), b=fmtTime(sh.finishedAt||sh.savedAt);
+  if(a&&b) out.push('من '+a+' لـ '+b);
+  else if(a) out.push('بداية '+a);
+  var w=workedFor(sh);
+  if(w) out.push('مدة الشغل <b>'+w+'</b>');
+  return out.join('<br>');
 }
 function fmtNum(n){
   var neg=n<0; n=Math.abs(n);
@@ -409,6 +461,7 @@ function normalize(s){
     if(Object.prototype.hasOwnProperty.call(t,'profit')) totals.profit=num(t.profit);
     var oldProfit=lines.some(function(l){ return Object.prototype.hasOwnProperty.call(l,'buy')||Object.prototype.hasOwnProperty.call(l,'profit'); });
     return {id:sh.id||uid('s'), date:sh.date, type:sh.type||'', savedAt:sh.savedAt||'',
+      startedAt:sh.startedAt||'', finishedAt:sh.finishedAt||'',
       lines:lines, totals:totals, noPrices:!!sh.noPrices,
       profitIncluded:sh.profitIncluded===undefined?(!sh.noPrices&&oldProfit):!!sh.profitIncluded};
   });
@@ -462,7 +515,7 @@ function carried(id){
 function newDraft(){
   var lines={};
   state.items.forEach(function(it){ lines[it.id]={open:carried(it.id), added:0, close:''}; });
-  return {date:todayISO(), type:defaultType(), lines:lines, step:'open', startedAt:new Date().toISOString()};
+  return {date:todayISO(), type:'', lines:lines, step:'open', startedAt:new Date().toISOString()};
 }
 function ensureDraft(){
   if(!state.draft) state.draft=newDraft();
@@ -502,14 +555,14 @@ function renderHome(){
   if(has){
     h+='<div class="card">'
       +'<div class="kick">وردية مفتوحة</div>'
-      +'<div class="h2">'+fmtDate(d.date)+' · '+d.type+'</div>'
+      +'<div class="h2">'+fmtDate(d.date)+(d.startedAt?' · بداية '+fmtTime(d.startedAt):'')+'</div>'
       +'<button class="btn big" id="resumeBtn">كمّل الوردية</button>'
       +'<button class="btn ghost small wide" id="restartBtn">ابدأ وردية جديدة</button>'
       +'</div>';
   } else {
     h+='<div class="card">'
       +'<div class="kick">وردية جديدة</div>'
-      +'<div class="h2">ابدأ بالرصيد الحالي، سجّل الإضافة، وبعدها عدّ آخر الوردية.</div>'
+      +'<div class="h2">كل الأصناف في صفحة واحدة، والأرقام جاهزة من آخر وردية.</div>'
       +'<button class="btn big" id="startBtn">ابدأ وردية</button>'
       +'</div>';
   }
@@ -524,7 +577,7 @@ function renderHome(){
   var last=state.shifts[0];
   if(last){
     h+='<div class="card"><div class="kick">آخر وردية</div>'
-      +'<div class="row"><div class="h2">'+fmtDate(last.date)+' · '+last.type+'</div><div class="spacer"></div>'
+      +'<div class="row"><div class="h2">'+fmtDate(last.date)+(last.startedAt?' · '+fmtTime(last.startedAt):'')+'</div><div class="spacer"></div>'
       +'<div class="rmoney pos">'+fmtNum(last.totals.money)+'<span style="font-size:12px"> ج.م</span></div></div>'
       +'</div>';
   }
@@ -541,6 +594,8 @@ function renderHome(){
 /* ---------- render: counting steps ---------- */
 function rowsHTML(kind,q){
   var nq=normSearch(q), out='';
+  var label = kind==='add' ? 'الإضافة' : (kind==='close' ? 'آخر الوردية' : 'العدد');
+  out+='<div class="srow shead"><span class="nm">الصنف</span><span class="col">'+label+'</span></div>';
   state.items.forEach(function(it){
     if(it.hidden) return;
     if(nq && normSearch(it.name).indexOf(nq)===-1) return;
@@ -548,10 +603,10 @@ function rowsHTML(kind,q){
     var key = kind==='add' ? 'added' : kind;
     var raw = kind==='close' ? l.close : l[key];
     var v = (raw===''||raw===null||raw===undefined||num(raw)===0) ? '' : String(raw);
-    var currentRef = kind==='close' ? '<div class="close-ref"><span>الحالي</span><b class="num">'+fmtNum(num(l.open)+num(l.added))+'</b></div>' : '';
-    out+='<div class="crow'+(kind==='close'?' big':'')+'" data-id="'+it.id+'">'
-      +'<div class="cnm">'+esc(it.name)+currentRef+'</div>'
-      +'<input class="cq'+(v!==''?' filled':'')+'" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-k="'+key+'" value="'+esc(v)+'" aria-label="'+esc(it.name)+' · '+(kind==='close'?'آخر الوردية':'العدد')+'">'
+    var ref = kind==='close' ? '<span class="ref">الحالي '+fmtNum(num(l.open)+num(l.added))+'</span>' : '';
+    out+='<div class="srow" data-id="'+it.id+'">'
+      +'<div class="nm">'+esc(it.name)+ref+'</div>'
+      +'<input class="cq'+(v!==''?' filled':'')+'" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-k="'+key+'" value="'+esc(v)+'" aria-label="'+esc(it.name)+' · '+label+'">'
       +'</div>';
   });
   return out || '<div class="empty">مفيش صنف بالاسم ده.</div>';
@@ -568,18 +623,34 @@ function closeCount(){
 function renderStep(kind){
   var d=ensureDraft();
   if(kind==='open'){
-    $('dateInput').value=d.date;
-    Array.prototype.forEach.call($('typeSeg').children,function(b){
-      b.setAttribute('aria-pressed', b.dataset.type===d.type?'true':'false');
-    });
-    var last=state.shifts[0];
-    $('carryNote').innerHTML = last
-      ? 'أرقام «الحالي» دي جاية لوحدها من آخر وردية (<b>'+fmtDate(last.date)+' · '+last.type+'</b>) — اللي جردته آخر مرة. راجعها، وعدّل أي صنف لو الموجود مختلف.'
-      : 'دي أول وردية. اكتب عدد العلب اللي في الرف قبل ما تبدأ.';
+    var last=state.shifts[0], noteLines=[];
+    if(d.startedAt) noteLines.push('بداية الجرد <b>'+fmtTime(d.startedAt)+'</b>');
+    noteLines.push(last
+      ? 'الأرقام جاهزة من آخر وردية (<b>'+fmtDayMonth(last.date)+' · '+fmtTime(last.finishedAt||last.savedAt)+'</b>)'
+      : 'دي أول وردية. اكتب عدد العلب اللي في الرف.');
+    $('carryNote').innerHTML = noteLines.join('<br>');
   }
   var q = kind==='open'?qOpen:(kind==='add'?qAdd:qClose);
   $('s-'+kind).querySelector('.list').innerHTML=rowsHTML(kind,q);
-  if(kind==='close'){ var n=closeCount(); setSub('الخطوة ٣ من ٣ · اتجرد '+fmtNum(n.c)+' من '+fmtNum(n.t)); }
+  setSub(subFor(kind));
+}
+function sheetStats(kind){
+  var sum=0, filled=0, total=0;
+  state.items.forEach(function(it){
+    if(it.hidden) return;
+    total++;
+    var l=lineOf(it.id);
+    if(kind==='open') sum+=num(l.open);
+    else if(kind==='add') sum+=num(l.added);
+    if(counted(l)) filled++;
+  });
+  return {sum:sum, filled:filled, total:total};
+}
+function subFor(kind){
+  var s=sheetStats(kind);
+  if(kind==='open') return fmtNum(s.total)+' صنف · إجمالي '+fmtNum(s.sum)+' علبة';
+  if(kind==='add') return fmtNum(s.total)+' صنف · '+fmtNum(s.sum)+' علبة اتضافت';
+  return 'اتجرد '+fmtNum(s.filled)+' من '+fmtNum(s.total)+' صنف';
 }
 
 /* ---------- render: result ---------- */
@@ -595,7 +666,7 @@ function resultData(){
   });
   return {rows:rows, t:t};
 }
-function totalsCard(t, kick, showProfit){
+function totalsCard(t, kick, showProfit, meta){
   return '<div class="card">'
     +'<div class="kick">'+kick+'</div>'
     +'<div class="total"><span class="tnum">'+fmtNum(t.money)+'</span><span class="tcur">ج.م</span></div>'
@@ -603,7 +674,9 @@ function totalsCard(t, kick, showProfit){
       +(showProfit?'<div class="stat"><b>'+fmtNum(t.profit)+'</b><span>الربح</span></div>':'')
       +'<div class="stat"><b>'+fmtNum(t.qty)+'</b><span>علبة مباعة</span></div>'
       +'<div class="stat"><b>'+fmtNum(t.counted)+'</b><span>صنف متجرد</span></div>'
-    +'</div></div>';
+    +'</div>'
+    +(meta?'<div class="cardmeta">'+meta+'</div>':'')
+    +'</div>';
 }
 function itemRows(rows, showProfit){
   var out='';
@@ -626,7 +699,7 @@ function renderResult(){
     var l=lineOf(it.id);
     if(!it.hidden && !counted(l) && (num(l.open)+num(l.added)>0)) uncounted++;
   });
-  var h=totalsCard(r.t,'إجمالي البيع · '+fmtDate(d.date)+' · '+d.type,false);
+  var h=totalsCard(r.t,'إجمالي البيع · '+fmtDate(d.date)+(d.startedAt?' · بداية '+fmtTime(d.startedAt):''),false);
   if(noPrice.length){
     h+='<div class="card warncard"><div class="h2">'+fmtNum(noPrice.length)+' صنف من غير سعر بيع</div>'
       +'<div class="note" style="margin:6px 0 0">'+esc(list3(noPrice.map(function(x){return x.name;})))+' — فلوسهم بتتحسب صفر.</div></div>';
@@ -655,9 +728,10 @@ function renderShifts(){
   var h='';
   state.shifts.forEach(function(sh){
     var c=sh.totals.counted||sh.lines.filter(function(l){return l.filled;}).length;
+    var tr=timeRange(sh);
     h+='<button type="button" class="shiftrow" data-id="'+sh.id+'">'
-      +'<span class="chip'+(sh.type==='مسائية'?' m':'')+'">'+esc(sh.type||'—')+'</span>'
-      +'<span class="d"><b>'+fmtDate(sh.date)+'</b><span>'+itemsWord(c)+' · '+fmtNum(sh.totals.qty)+' علبة</span></span>'
+      +(sh.type?'<span class="chip'+(sh.type==='مسائية'?' m':'')+'">'+esc(sh.type)+'</span>':'')
+      +'<span class="d"><b>'+fmtDate(sh.date)+'</b><span>'+(tr?esc(tr)+' · ':'')+itemsWord(c)+' · '+fmtNum(sh.totals.qty)+' علبة</span></span>'
       +'<span class="n">'+fmtNum(sh.totals.money)+' <span style="font-size:12px;color:var(--muted)">ج.م</span></span>'
       +'</button>';
   });
@@ -674,7 +748,7 @@ function renderShift(){
   var countedLines=sh.lines.filter(function(l){ return l.filled; });
   var moved=countedLines.filter(function(l){ return l.sold!==0 || l.money!==0; });
   var showProfit=!!sh.profitIncluded;
-  var h=totalsCard(sh.totals,'إجمالي البيع · '+fmtDate(sh.date)+' · '+esc(sh.type||''),showProfit);
+  var h=totalsCard(sh.totals,'إجمالي البيع · '+fmtDate(sh.date),showProfit,shiftMeta(sh));
   if(sh.noPrices){
     h+='<div class="card warncard"><div class="h2">الوردية دي اتسجلت قبل ما نضيف الأسعار</div>'
       +'<div class="note" style="margin:6px 0 0">الكميات محفوظة، بس الفلوس مش محسوبة فيها.</div></div>';
@@ -766,7 +840,8 @@ function saveShift(){
   });
   var t={qty:0, money:0, counted:0};
   lines.forEach(function(l){ if(l.filled){ t.qty+=l.sold; t.money+=l.money; t.counted++; } });
-  var shift={id:uid('s'), date:d.date, type:d.type, savedAt:new Date().toISOString(), lines:lines, totals:t, profitIncluded:false};
+  var nowISO=new Date().toISOString();
+  var shift={id:uid('s'), date:d.date, type:d.type||'', startedAt:d.startedAt||nowISO, finishedAt:nowISO, savedAt:nowISO, lines:lines, totals:t, profitIncluded:false};
   var oldDraft=d;
   state.shifts.unshift(shift);
   state.draft=null; ensureDraft();
@@ -783,7 +858,7 @@ function saveShift(){
 function reportCanvas(sh){
   var rows=sh.lines.filter(function(l){ return l.filled && (l.sold!==0 || l.money!==0); });
   var showProfit=!!sh.profitIncluded;
-  var W=1000, pad=56, rowH=66, headH=470, footH=300;
+  var W=1000, pad=56, rowH=66, headH=545, footH=300;
   var qtyX=showProfit?390:520, moneyX=showProfit?240:210;
   var H=headH+Math.max(rows.length,1)*rowH+footH;
   var c=document.createElement('canvas'); c.width=W; c.height=H;
@@ -797,7 +872,10 @@ function reportCanvas(sh){
   g.font='800 56px '+F;
   g.fillText('تقرير الوردية', W-pad, 72);
   g.font='500 34px '+F;
-  g.fillText(fmtDate(sh.date)+' · وردية '+(sh.type||''), W-pad, 128);
+  var whenLine=fmtDate(sh.date)+(sh.type?' · وردية '+sh.type:'');
+  var trange=timeRange(sh);
+  if(trange) whenLine+=' · '+trange;
+  g.fillText(whenLine, W-pad, 128);
   g.fillStyle='#5d6f6c'; g.font='700 30px '+F;
   g.fillText('إجمالي البيع', W-pad, 240);
   g.fillStyle='#0f766e'; g.font='800 92px '+F;
@@ -807,6 +885,11 @@ function reportCanvas(sh){
     ? 'الربح '+fmtNum(sh.totals.profit)+' ج.م   ·   '+fmtNum(sh.totals.qty)+' علبة مباعة   ·   '+fmtNum(sh.totals.counted)+' صنف'
     : fmtNum(sh.totals.qty)+' علبة مباعة   ·   '+fmtNum(sh.totals.counted)+' صنف';
   g.fillText(summary, W-pad, 412);
+  var worked=workedFor(sh);
+  if(worked){
+    g.fillStyle='#5d6f6c'; g.font='700 30px '+F;
+    g.fillText('مدة الشغل: '+worked, W-pad, 468);
+  }
   var y=headH;
   g.fillStyle='#eef2f1'; g.fillRect(pad-18, y-34, W-2*pad+36, 62);
   g.fillStyle='#5d6f6c'; g.font='700 26px '+F;
@@ -865,9 +948,9 @@ function shareShift(sh){
 var SCREENS=['home','open','add','close','result','shifts','shift','items'];
 var TITLES={
   home:['جرد الوردية','جرد السجائر والفلوس'],
-  open:['الحالي','الخطوة ١ من ٣'],
-  add:['الإضافة','الخطوة ٢ من ٣'],
-  close:['آخر الوردية','الخطوة ٣ من ٣'],
+  open:['بدء وردية','كل الأصناف في صفحة واحدة'],
+  add:['الإضافة','العلب اللي زودتها'],
+  close:['آخر الوردية','اكتب اللي عدّيته'],
   result:['النتيجة','إجمالي الوردية'],
   shifts:['الورديات','المحفوظة'],
   shift:['وردية','تفاصيل الوردية'],
@@ -936,7 +1019,7 @@ function toast(msg){
 document.addEventListener('input',function(e){
   var inp=e.target;
   if(!inp || !inp.classList || !inp.classList.contains('cq')) return;
-  var row=inp.closest('.crow');
+  var row=inp.closest('.srow');
   if(!row) return;
   var id=row.dataset.id, k=inp.dataset.k;
   var v=sanitizeQty(inp.value);
@@ -946,26 +1029,9 @@ document.addEventListener('input',function(e){
   d.lines[id][k] = (v==='') ? '' : Number(v);
   inp.classList.toggle('filled', v!=='');
   saveSoon();
-  if(k==='close' && screen==='close'){ var n=closeCount(); setSub('الخطوة ٣ من ٣ · اتجرد '+fmtNum(n.c)+' من '+fmtNum(n.t)); }
+  if(screen==='open'||screen==='add'||screen==='close') setSub(subFor(screen));
 });
 
-$('dateInput').addEventListener('change',function(){
-  var d=ensureDraft();
-  d.date=this.value||todayISO();
-  d.manual=true;
-  save();
-});
-$('typeSeg').addEventListener('click',function(e){
-  var b=e.target.closest('button');
-  if(!b) return;
-  var d=ensureDraft();
-  d.type=b.dataset.type;
-  d.manual=true;
-  save();
-  Array.prototype.forEach.call($('typeSeg').children,function(x){
-    x.setAttribute('aria-pressed', x.dataset.type===d.type?'true':'false');
-  });
-});
 $('openSearch').addEventListener('input',function(){ qOpen=this.value; $('openList').innerHTML=rowsHTML('open',qOpen); });
 $('addSearch').addEventListener('input',function(){ qAdd=this.value; $('addList').innerHTML=rowsHTML('add',qAdd); });
 $('closeSearch').addEventListener('input',function(){ qClose=this.value; $('closeList').innerHTML=rowsHTML('close',qClose); });
