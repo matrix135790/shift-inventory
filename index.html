@@ -24,18 +24,20 @@
 </script>
 <style>
 :root{
-  --bg:#eef2f1; --card:#ffffff; --ink:#10201d; --muted:#5d6f6c; --line:#d9e2e0;
-  --accent:#0f766e; --accent-2:#0b5c56; --accent-ink:#ffffff; --chip:#e6f2f0;
-  --hdr-bg:#0f766e; --hdr-ink:#ffffff; --hdr-btn:rgba(255,255,255,.18);
-  --neg:#b42318; --neg-bg:#fdecea; --warn:#8a5300; --warn-bg:#fff4e5;
-  --radius:16px; --shadow:0 1px 2px rgba(16,32,29,.08), 0 6px 18px rgba(16,32,29,.06);
+  color-scheme:light;
+  --bg:#f4f7f6; --card:#ffffff; --input-bg:#fbfcfc; --ink:#132522; --muted:#61736f; --line:#e2e9e7;
+  --accent:#087f72; --accent-2:#06685e; --accent-ink:#ffffff; --chip:#e9f4f1; --accent-soft:#f0f8f6;
+  --hdr-bg:#123d3a; --hdr-ink:#f3fbf9; --hdr-btn:rgba(255,255,255,.12);
+  --neg:#ad352d; --neg-bg:#fff0ee; --warn:#815300; --warn-bg:#fff6e7;
+  --radius:18px; --shadow:0 2px 7px rgba(20,47,42,.045),0 12px 28px rgba(20,47,42,.035);
 }
 html[data-theme="dark"]{
-  --bg:#0b1110; --card:#151d1c; --ink:#e9f1ef; --muted:#9bb0ac; --line:#26332f;
-  --accent:#1fb9a8; --accent-2:#17a294; --accent-ink:#04211d; --chip:#1c2a27;
-  --hdr-bg:#10231f; --hdr-ink:#cfeee8; --hdr-btn:rgba(255,255,255,.08);
-  --neg:#ff8b7d; --neg-bg:#3a1d1a; --warn:#ffc06b; --warn-bg:#33260f;
-  --shadow:0 1px 2px rgba(0,0,0,.5), 0 6px 18px rgba(0,0,0,.35);
+  color-scheme:dark;
+  --bg:#0d1717; --card:#152221; --input-bg:#101c1b; --ink:#edf5f2; --muted:#a0b3ae; --line:#2a3b38;
+  --accent:#57c7b4; --accent-2:#38b7a3; --accent-ink:#10211f; --chip:#203733; --accent-soft:#182c29;
+  --hdr-bg:#102c2a; --hdr-ink:#e8f5f1; --hdr-btn:rgba(255,255,255,.08);
+  --neg:#ff9386; --neg-bg:#38201e; --warn:#ffd081; --warn-bg:#332812;
+  --shadow:0 2px 7px rgba(0,0,0,.18),0 12px 28px rgba(0,0,0,.12);
 }
 *{box-sizing:border-box}
 [hidden]{display:none !important}
@@ -43,8 +45,8 @@ html{-webkit-text-size-adjust:100%; background:var(--bg)}
 body{
   margin:0; background:var(--bg); color:var(--ink);
   font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Naskh Arabic","Geeza Pro",Arial,sans-serif;
-  font-size:17px; line-height:1.45;
-  padding-bottom:calc(96px + env(safe-area-inset-bottom));
+  font-size:17px; line-height:1.5; letter-spacing:.005em;
+  padding-bottom:calc(104px + env(safe-area-inset-bottom));
   -webkit-tap-highlight-color:transparent;
 }
 h1,h2{margin:0;font-weight:700}
@@ -54,7 +56,8 @@ button{cursor:pointer}
   position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:8px;
   padding:calc(8px + env(safe-area-inset-top)) 12px 8px;
   background:var(--hdr-bg); color:var(--hdr-ink);
-  border-bottom:1px solid var(--line);
+  border-bottom:1px solid rgba(255,255,255,.08);
+  box-shadow:0 4px 14px rgba(12,34,31,.12);
 }
 .ht{flex:1; min-width:0}
 .hdr h1{font-size:19px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
@@ -67,10 +70,10 @@ button{cursor:pointer}
 .iconbtn svg,.mini svg,.tabs svg{display:block; width:22px; height:22px}
 .mini svg{width:19px; height:19px}
 .tabs svg{width:21px; height:21px}
-main{padding:12px 12px 0}
+main{width:min(100%,640px); margin:0 auto; padding:16px 14px 0}
 .card{
   background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
-  box-shadow:var(--shadow); padding:14px; margin-bottom:12px;
+  box-shadow:var(--shadow); padding:18px; margin-bottom:14px;
 }
 .kick{font-size:13px; color:var(--muted); font-weight:700; margin-bottom:2px}
 .h2{font-size:19px; font-weight:700}
@@ -78,16 +81,16 @@ main{padding:12px 12px 0}
 .spacer{flex:1}
 .lbl{display:block; font-size:13px; color:var(--muted); margin-bottom:5px; font-weight:600}
 input[type=date],input[type=text],input[type=search]{
-  width:100%; min-height:52px; padding:8px 12px; border:1px solid var(--line);
-  border-radius:12px; background:var(--bg); color:var(--ink); font-size:17px;
+  width:100%; min-height:54px; padding:9px 13px; border:1px solid var(--line);
+  border-radius:14px; background:var(--input-bg); color:var(--ink); font-size:17px;
 }
 input:focus-visible,button:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
 .btn{
-  border:0; border-radius:14px; min-height:56px; padding:0 18px; font-weight:800; font-size:18px;
-  background:var(--accent); color:var(--accent-ink); width:100%;
+  border:0; border-radius:15px; min-height:56px; padding:0 18px; font-weight:750; font-size:17px;
+  background:var(--accent); color:var(--accent-ink); width:100%; box-shadow:0 3px 9px rgba(8,127,114,.16);
 }
 .btn:active{transform:scale(.99)}
-.btn.ghost{background:var(--card); color:var(--ink); border:1px solid var(--line)}
+.btn.ghost{background:var(--card); color:var(--ink); border:1px solid var(--line); box-shadow:none}
 .btn.small{min-height:48px; font-size:16px; padding:0 14px; width:auto}
 .btn.big{min-height:64px; font-size:20px; margin-top:12px}
 .btn.wide{width:100%; margin-top:10px}
@@ -98,49 +101,53 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--accent); outlin
   background:var(--bg); font-weight:700; font-size:17px;
 }
 .seg button[aria-pressed="true"]{background:var(--accent); color:var(--accent-ink); border-color:var(--accent)}
-.note{font-size:14px; color:var(--muted); margin:0 2px 10px; line-height:1.5}
+.note{font-size:14px; color:var(--muted); margin:0 3px 12px; line-height:1.55}
 .note b{color:var(--ink)}
 .search{margin-bottom:10px}
 .list{padding-bottom:6px}
 .crow{
-  display:flex; align-items:center; gap:10px; background:var(--card);
-  border:1px solid var(--line); border-radius:14px; padding:8px 12px; margin-bottom:8px;
+  display:flex; align-items:center; gap:12px; background:var(--card);
+  border:1px solid var(--line); border-radius:16px; padding:10px 12px; margin-bottom:9px;
+  box-shadow:0 1px 4px rgba(20,47,42,.035);
 }
 .cnm{flex:1; min-width:0; font-weight:700; font-size:17px; line-height:1.25}
 .crow input.cq{
   width:96px; min-width:96px; max-width:96px; min-height:56px; text-align:center; font-size:24px; font-weight:800;
-  border:2px solid var(--line); border-radius:12px; background:var(--bg); color:var(--ink);
+  border:1.5px solid var(--line); border-radius:14px; background:var(--input-bg); color:var(--ink);
   direction:ltr; flex:none; padding:0;
 }
-.crow input.cq:focus{border-color:var(--accent); background:var(--card)}
+.crow input.cq:focus{border-color:var(--accent); background:var(--card); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent)}
 .crow input.cq.filled{border-color:var(--accent); color:var(--accent)}
+.close-ref{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:12px;line-height:1.2;color:var(--muted);font-weight:600}
+.close-ref b{font-size:14px;font-weight:800;direction:ltr;unicode-bidi:isolate;color:var(--muted)}
+.crow.big{border-color:color-mix(in srgb,var(--accent) 18%,var(--line))}
 .crow.big input.cq{width:104px; min-width:104px; max-width:104px; min-height:60px; font-size:26px}
-.empty{text-align:center; color:var(--muted); padding:30px 10px; font-size:15px}
+.empty{text-align:center; color:var(--muted); padding:34px 14px; font-size:15px; background:var(--card); border:1px dashed var(--line); border-radius:16px}
 .bar{
   position:fixed; left:0; right:0; bottom:0; z-index:30; display:flex; gap:10px;
   padding:10px 12px calc(10px + env(safe-area-inset-bottom));
-  background:var(--card); border-top:1px solid var(--line); box-shadow:0 -6px 18px rgba(0,0,0,.08);
+  background:var(--card); border-top:1px solid var(--line); box-shadow:0 -8px 24px rgba(13,33,30,.07);
 }
 .bar .btn{flex:1}
 .bar .btn.ghost{flex:0 0 96px}
 nav.tabs{
   position:fixed; left:0; right:0; bottom:0; z-index:30; display:flex;
   background:var(--card); border-top:1px solid var(--line);
-  padding-bottom:env(safe-area-inset-bottom);
+  box-shadow:0 -4px 18px rgba(13,33,30,.045); padding-bottom:env(safe-area-inset-bottom);
 }
 nav.tabs button{
   flex:1; border:0; background:transparent; color:var(--muted); min-height:64px; font-size:12px;
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-weight:700;
 }
 nav.tabs button .ic{font-size:21px; line-height:1}
-nav.tabs button[aria-current="page"]{color:var(--accent)}
+nav.tabs button[aria-current="page"]{color:var(--accent); background:var(--accent-soft)}
 .total{display:flex; align-items:baseline; gap:8px; margin:2px 0 4px}
 .tnum{font-size:40px; font-weight:800; letter-spacing:-1px; direction:ltr; unicode-bidi:isolate}
 .tcur{font-size:17px; color:var(--muted); font-weight:700}
 .stats{display:flex; gap:8px; margin-top:12px}
 .stat{
-  flex:1; background:var(--bg); border:1px solid var(--line); border-radius:12px;
-  padding:8px 6px; text-align:center;
+  flex:1; background:var(--accent-soft); border:1px solid var(--line); border-radius:14px;
+  padding:10px 6px; text-align:center;
 }
 .stat b{display:block; font-size:19px; font-weight:800; direction:ltr; unicode-bidi:isolate}
 .stat span{font-size:12px; color:var(--muted); font-weight:600}
@@ -154,25 +161,25 @@ nav.tabs button[aria-current="page"]{color:var(--accent)}
 .rmoney.pos{color:var(--accent)}
 .shiftrow{
   display:flex; align-items:center; gap:10px; width:100%; text-align:right;
-  background:var(--card); border:1px solid var(--line); border-radius:14px;
-  box-shadow:var(--shadow); padding:12px; margin-bottom:10px;
+  background:var(--card); border:1px solid var(--line); border-radius:16px;
+  box-shadow:var(--shadow); padding:13px; margin-bottom:10px;
 }
 .shiftrow .d{flex:1; min-width:0}
 .shiftrow .d b{display:block; font-size:17px}
 .shiftrow .d span{font-size:13px; color:var(--muted)}
 .shiftrow .n{font-size:19px; font-weight:800; direction:ltr; unicode-bidi:isolate; white-space:nowrap}
-.chip{font-size:12px; font-weight:800; padding:4px 9px; border-radius:999px; background:var(--chip); color:var(--accent); white-space:nowrap}
+.chip{font-size:12px; font-weight:800; padding:5px 10px; border-radius:999px; background:var(--chip); color:var(--accent); white-space:nowrap}
 .chip.m{background:var(--warn-bg); color:var(--warn)}
-.warncard{border-color:var(--warn); background:var(--warn-bg)}
+.warncard{border-color:transparent; background:var(--warn-bg); box-shadow:inset 3px 0 0 var(--warn),var(--shadow)}
 .warncard .h2,.warncard .kick{color:var(--warn)}
 .warncard .note{color:var(--warn)}
 .banner{
-  background:var(--neg-bg); color:var(--neg); border:1px solid var(--neg); border-radius:12px;
-  padding:10px 12px; margin-bottom:12px; font-size:14px; font-weight:700;
+  background:var(--neg-bg); color:var(--neg); border:1px solid color-mix(in srgb,var(--neg) 35%,transparent); border-radius:14px;
+  padding:12px 14px; margin-bottom:14px; font-size:14px; font-weight:700;
 }
 .irow{
-  background:var(--card); border:1px solid var(--line); border-radius:14px;
-  padding:10px 12px; margin-bottom:10px;
+  background:var(--card); border:1px solid var(--line); border-radius:16px;
+  box-shadow:0 1px 5px rgba(20,47,42,.035); padding:12px 13px; margin-bottom:10px;
 }
 .irow .top{display:flex; gap:8px; align-items:center; margin-bottom:8px}
 .irow .top input{flex:1; min-height:48px; font-weight:700}
@@ -193,7 +200,7 @@ nav.tabs button[aria-current="page"]{color:var(--accent)}
 .toast{
   position:fixed; bottom:calc(120px + env(safe-area-inset-bottom)); left:50%;
   transform:translateX(-50%) translateY(16px);
-  background:#10201d; color:#fff; padding:12px 18px; border-radius:12px; font-size:15px;
+  background:#10201d; color:#fff; padding:12px 18px; border-radius:14px; font-size:15px;
   font-weight:700; opacity:0; pointer-events:none; transition:.18s; z-index:60; max-width:90vw; text-align:center;
 }
 html[data-theme="dark"] .toast{background:#e9f1ef; color:#10201d}
@@ -246,7 +253,7 @@ html[data-theme="dark"] .toast{background:#e9f1ef; color:#10201d}
   </section>
 
   <section id="s-close" hidden>
-    <div class="note">اكتب الموجود في الرف بس. الفرق بيتحسب لوحده.</div>
+    <div class="note">اكتب اللي عدّيته في آخر الوردية. الحالي ظاهر جنب كل صنف للمراجعة.</div>
     <input class="search" id="closeSearch" type="search" placeholder="دوّر على صنف…" autocomplete="off">
     <div class="list" id="closeList"></div>
   </section>
@@ -263,7 +270,7 @@ html[data-theme="dark"] .toast{background:#e9f1ef; color:#10201d}
         <button class="btn small" id="addItemBtn" style="flex:none">أضف</button>
       </div>
     </div>
-    <div class="note">سعر الشراء وسعر البيع بالجنيه. اللي تغيّره هنا بيمشي على الورديات الجديدة، والورديات المحفوظة بتفضل بأسعارها.</div>
+    <div class="note">سعر البيع بالجنيه. اللي تغيّره هنا بيمشي على الورديات الجديدة، والورديات المحفوظة بتفضل بسعرها.</div>
     <input class="search" id="itemsSearch" type="search" placeholder="دوّر على صنف…" autocomplete="off">
     <div id="itemsList"></div>
   </section>
@@ -358,14 +365,14 @@ function stash(raw){
   try{ localStorage.setItem(KEY+'.broken.'+Date.now(), raw); }catch(e){}
 }
 function defaultItems(){
-  return NAMES.map(function(n,i){ return {id:'i'+(i+1), name:n, buy:0, sell:0, hidden:false}; });
+  return NAMES.map(function(n,i){ return {id:'i'+(i+1), name:n, sell:0, hidden:false}; });
 }
 function migrateOld(){
   var raw=readKey(OLDKEY); if(!raw) return null;
   var o=null; try{ o=JSON.parse(raw); }catch(e){ return null; }
   if(!o||!o.items||!o.items.length) return null;
   var items=o.items.map(function(it,i){
-    return {id:it.id||('i'+(i+1)), name:it.name, buy:0, sell:0, hidden:!!it.hidden};
+    return {id:it.id||('i'+(i+1)), name:it.name, sell:0, hidden:!!it.hidden};
   });
   var shifts=(o.shifts||[]).map(function(sh){
     var lines=(sh.lines||[]).map(function(l){
@@ -385,20 +392,25 @@ function normalize(s){
   s.items=(s.items||[]).map(function(it,i){
     var nm=String(it.name==null?'':it.name).trim();
     return {id:it.id||('i'+(i+1)), name:nm||('صنف '+(i+1)),
-      buy:num(it.buy), sell:num(it.sell), hidden:!!it.hidden};
+      sell:num(it.sell), hidden:!!it.hidden};
   });
   if(!s.items.length) s.items=defaultItems();
   s.shifts=(s.shifts||[]).filter(function(sh){ return sh && sh.date; }).map(function(sh){
     var lines=(sh.lines||[]).map(function(l){
-      return {itemId:l.itemId, name:l.name, open:num(l.open), added:num(l.added),
+      var line={itemId:l.itemId, name:l.name, open:num(l.open), added:num(l.added),
         close:(l.close===null||l.close===undefined)?null:num(l.close),
-        sold:num(l.sold), filled:!!l.filled, buy:num(l.buy), sell:num(l.sell),
-        money:num(l.money), profit:num(l.profit)};
+        sold:num(l.sold), filled:!!l.filled, sell:num(l.sell), money:num(l.money)};
+      if(Object.prototype.hasOwnProperty.call(l,'buy')) line.buy=num(l.buy);
+      if(Object.prototype.hasOwnProperty.call(l,'profit')) line.profit=num(l.profit);
+      return line;
     });
     var t=sh.totals||{};
+    var totals={qty:num(t.qty), money:num(t.money), counted:num(t.counted)};
+    if(Object.prototype.hasOwnProperty.call(t,'profit')) totals.profit=num(t.profit);
+    var oldProfit=lines.some(function(l){ return Object.prototype.hasOwnProperty.call(l,'buy')||Object.prototype.hasOwnProperty.call(l,'profit'); });
     return {id:sh.id||uid('s'), date:sh.date, type:sh.type||'', savedAt:sh.savedAt||'',
-      lines:lines, totals:{qty:num(t.qty), money:num(t.money), profit:num(t.profit), counted:num(t.counted)},
-      noPrices:!!sh.noPrices};
+      lines:lines, totals:totals, noPrices:!!sh.noPrices,
+      profitIncluded:sh.profitIncluded===undefined?(!sh.noPrices&&oldProfit):!!sh.profitIncluded};
   });
   s.draft=s.draft||null;
   return s;
@@ -497,7 +509,7 @@ function renderHome(){
   } else {
     h+='<div class="card">'
       +'<div class="kick">وردية جديدة</div>'
-      +'<div class="h2">أربع خطوات: أول الوردية، الإضافة، آخر الوردية، وبعدها النتيجة.</div>'
+      +'<div class="h2">ابدأ بالرصيد الحالي، سجّل الإضافة، وبعدها عدّ آخر الوردية.</div>'
       +'<button class="btn big" id="startBtn">ابدأ وردية</button>'
       +'</div>';
   }
@@ -505,7 +517,7 @@ function renderHome(){
     h+='<div class="card warncard">'
       +'<div class="kick">الأسعار</div>'
       +'<div class="h2">'+fmtNum(noPrice)+' صنف من غير سعر بيع</div>'
-      +'<div class="note" style="margin:6px 0 0">حدد سعر الشراء وسعر البيع مرة واحدة من «الأصناف»، وبعدها الفلوس بتتحسب لوحدها.</div>'
+      +'<div class="note" style="margin:6px 0 0">حدد سعر البيع مرة واحدة من «الأصناف»، وبعدها الفلوس بتتحسب لوحدها.</div>'
       +'<button class="btn ghost small wide" id="goItemsBtn">افتح الأصناف</button>'
       +'</div>';
   }
@@ -536,9 +548,10 @@ function rowsHTML(kind,q){
     var key = kind==='add' ? 'added' : kind;
     var raw = kind==='close' ? l.close : l[key];
     var v = (raw===''||raw===null||raw===undefined||num(raw)===0) ? '' : String(raw);
+    var currentRef = kind==='close' ? '<div class="close-ref"><span>الحالي</span><b class="num">'+fmtNum(num(l.open)+num(l.added))+'</b></div>' : '';
     out+='<div class="crow'+(kind==='close'?' big':'')+'" data-id="'+it.id+'">'
-      +'<div class="cnm">'+esc(it.name)+'</div>'
-      +'<input class="cq'+(v!==''?' filled':'')+'" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-k="'+key+'" value="'+esc(v)+'" aria-label="'+esc(it.name)+'">'
+      +'<div class="cnm">'+esc(it.name)+currentRef+'</div>'
+      +'<input class="cq'+(v!==''?' filled':'')+'" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-k="'+key+'" value="'+esc(v)+'" aria-label="'+esc(it.name)+' · '+(kind==='close'?'آخر الوردية':'العدد')+'">'
       +'</div>';
   });
   return out || '<div class="empty">مفيش صنف بالاسم ده.</div>';
@@ -561,7 +574,7 @@ function renderStep(kind){
     });
     var last=state.shifts[0];
     $('carryNote').innerHTML = last
-      ? 'أرقام «أول الوردية» دي جاية لوحدها من آخر وردية (<b>'+fmtDate(last.date)+' · '+last.type+'</b>) — اللي جردته آخر مرة. راجعها، وعدّل أي صنف لو الموجود مختلف.'
+      ? 'أرقام «الحالي» دي جاية لوحدها من آخر وردية (<b>'+fmtDate(last.date)+' · '+last.type+'</b>) — اللي جردته آخر مرة. راجعها، وعدّل أي صنف لو الموجود مختلف.'
       : 'دي أول وردية. اكتب عدد العلب اللي في الرف قبل ما تبدأ.';
   }
   var q = kind==='open'?qOpen:(kind==='add'?qAdd:qClose);
@@ -571,32 +584,34 @@ function renderStep(kind){
 
 /* ---------- render: result ---------- */
 function resultData(){
-  var rows=[], t={qty:0,money:0,profit:0,counted:0};
+  var rows=[], t={qty:0,money:0,counted:0};
   state.items.forEach(function(it){
     var l=lineOf(it.id);
     if(!counted(l)) return;
     var sold=num(l.open)+num(l.added)-num(l.close);
-    var m=sold*num(it.sell), p=(num(it.sell)-num(it.buy))*sold;
-    t.qty+=sold; t.money+=m; t.profit+=p; t.counted++;
-    rows.push({name:it.name, sold:sold, money:m, profit:p, sell:num(it.sell), buy:num(it.buy)});
+    var m=sold*num(it.sell);
+    t.qty+=sold; t.money+=m; t.counted++;
+    rows.push({name:it.name, sold:sold, money:m, sell:num(it.sell)});
   });
   return {rows:rows, t:t};
 }
-function totalsCard(t, kick){
+function totalsCard(t, kick, showProfit){
   return '<div class="card">'
     +'<div class="kick">'+kick+'</div>'
     +'<div class="total"><span class="tnum">'+fmtNum(t.money)+'</span><span class="tcur">ج.م</span></div>'
     +'<div class="stats">'
-      +'<div class="stat"><b>'+fmtNum(t.profit)+'</b><span>الربح</span></div>'
+      +(showProfit?'<div class="stat"><b>'+fmtNum(t.profit)+'</b><span>الربح</span></div>':'')
       +'<div class="stat"><b>'+fmtNum(t.qty)+'</b><span>علبة مباعة</span></div>'
       +'<div class="stat"><b>'+fmtNum(t.counted)+'</b><span>صنف متجرد</span></div>'
     +'</div></div>';
 }
-function itemRows(rows){
+function itemRows(rows, showProfit){
   var out='';
   rows.forEach(function(x){
+    var meta=iso(fmtNum(x.sold))+' علبة × '+iso(fmtNum(x.sell));
+    if(showProfit) meta+=' · ربح '+iso(fmtNum(x.profit));
     out+='<div class="rrow"><div class="rname">'+esc(x.name)
-      +'<div class="rmeta">'+iso(fmtNum(x.sold))+' علبة × '+iso(fmtNum(x.sell))+' · ربح '+iso(fmtNum(x.profit))+'</div></div>'
+      +'<div class="rmeta">'+meta+'</div></div>'
       +'<div class="rmoney pos">'+fmtNum(x.money)+'<span style="font-size:12px"> ج.م</span></div></div>';
   });
   return out;
@@ -611,7 +626,7 @@ function renderResult(){
     var l=lineOf(it.id);
     if(!it.hidden && !counted(l) && (num(l.open)+num(l.added)>0)) uncounted++;
   });
-  var h=totalsCard(r.t,'إجمالي البيع · '+fmtDate(d.date)+' · '+d.type);
+  var h=totalsCard(r.t,'إجمالي البيع · '+fmtDate(d.date)+' · '+d.type,false);
   if(noPrice.length){
     h+='<div class="card warncard"><div class="h2">'+fmtNum(noPrice.length)+' صنف من غير سعر بيع</div>'
       +'<div class="note" style="margin:6px 0 0">'+esc(list3(noPrice.map(function(x){return x.name;})))+' — فلوسهم بتتحسب صفر.</div></div>';
@@ -622,7 +637,7 @@ function renderResult(){
   }
   if(moved.length){
     h+='<div class="kick" style="margin:2px 2px 8px">التفصيل · '+itemsWord(moved.length)+'</div>';
-    h+=itemRows(moved);
+    h+=itemRows(moved,false);
   } else {
     h+='<div class="empty">مفيش صنف اتباع في الوردية دي.</div>';
   }
@@ -658,14 +673,15 @@ function renderShift(){
   if(!sh){ box.innerHTML='<div class="empty">الوردية مش موجودة.</div>'; return; }
   var countedLines=sh.lines.filter(function(l){ return l.filled; });
   var moved=countedLines.filter(function(l){ return l.sold!==0 || l.money!==0; });
-  var h=totalsCard(sh.totals,'إجمالي البيع · '+fmtDate(sh.date)+' · '+esc(sh.type||''));
+  var showProfit=!!sh.profitIncluded;
+  var h=totalsCard(sh.totals,'إجمالي البيع · '+fmtDate(sh.date)+' · '+esc(sh.type||''),showProfit);
   if(sh.noPrices){
     h+='<div class="card warncard"><div class="h2">الوردية دي اتسجلت قبل ما نضيف الأسعار</div>'
       +'<div class="note" style="margin:6px 0 0">الكميات محفوظة، بس الفلوس مش محسوبة فيها.</div></div>';
   }
   if(moved.length){
     h+='<div class="kick" style="margin:2px 2px 8px">التفصيل · '+itemsWord(moved.length)+'</div>';
-    h+=itemRows(moved);
+    h+=itemRows(moved,showProfit);
   } else if(!countedLines.length){
     h+='<div class="empty">الوردية دي متسجلة من غير جرد.</div>';
   }
@@ -700,7 +716,6 @@ function renderItems(){
         +'<button class="mini del" data-act="del" aria-label="مسح الصنف">'+SVG_TRASH+'</button>'
       +'</div>'
       +'<div class="prices">'
-        +'<label class="pf"><span>سعر الشراء</span><input type="text" inputmode="decimal" data-f="buy" value="'+(it.buy?fmtNum(it.buy):'')+'" aria-label="سعر الشراء"></label>'
         +'<label class="pf"><span>سعر البيع</span><input type="text" inputmode="decimal" data-f="sell" value="'+(it.sell?fmtNum(it.sell):'')+'" aria-label="سعر البيع"></label>'
         +'<button class="mini" data-act="up" aria-label="فوق">'+SVG_UP+'</button>'
         +'<button class="mini" data-act="down" aria-label="تحت">'+SVG_DOWN+'</button>'
@@ -746,13 +761,12 @@ function saveShift(){
     var l=lineOf(it.id), c=counted(l);
     var sold=c ? num(l.open)+num(l.added)-num(l.close) : 0;
     return {itemId:it.id, name:it.name, open:num(l.open), added:num(l.added),
-      close:c?num(l.close):null, sold:sold, filled:c,
-      buy:num(it.buy), sell:num(it.sell),
-      money:c?sold*num(it.sell):0, profit:c?(num(it.sell)-num(it.buy))*sold:0};
+      close:c?num(l.close):null, sold:sold, filled:c, sell:num(it.sell),
+      money:c?sold*num(it.sell):0};
   });
-  var t={qty:0, money:0, profit:0, counted:0};
-  lines.forEach(function(l){ if(l.filled){ t.qty+=l.sold; t.money+=l.money; t.profit+=l.profit; t.counted++; } });
-  var shift={id:uid('s'), date:d.date, type:d.type, savedAt:new Date().toISOString(), lines:lines, totals:t};
+  var t={qty:0, money:0, counted:0};
+  lines.forEach(function(l){ if(l.filled){ t.qty+=l.sold; t.money+=l.money; t.counted++; } });
+  var shift={id:uid('s'), date:d.date, type:d.type, savedAt:new Date().toISOString(), lines:lines, totals:t, profitIncluded:false};
   var oldDraft=d;
   state.shifts.unshift(shift);
   state.draft=null; ensureDraft();
@@ -768,7 +782,9 @@ function saveShift(){
 /* ---------- report image ---------- */
 function reportCanvas(sh){
   var rows=sh.lines.filter(function(l){ return l.filled && (l.sold!==0 || l.money!==0); });
+  var showProfit=!!sh.profitIncluded;
   var W=1000, pad=56, rowH=66, headH=470, footH=300;
+  var qtyX=showProfit?390:520, moneyX=showProfit?240:210;
   var H=headH+Math.max(rows.length,1)*rowH+footH;
   var c=document.createElement('canvas'); c.width=W; c.height=H;
   var g=c.getContext('2d');
@@ -787,26 +803,31 @@ function reportCanvas(sh){
   g.fillStyle='#0f766e'; g.font='800 92px '+F;
   g.fillText(fmtNum(sh.totals.money)+' ج.م', W-pad, 330);
   g.fillStyle='#10201d'; g.font='700 32px '+F;
-  g.fillText('الربح '+fmtNum(sh.totals.profit)+' ج.م   ·   '+fmtNum(sh.totals.qty)+' علبة مباعة   ·   '+fmtNum(sh.totals.counted)+' صنف', W-pad, 412);
+  var summary=showProfit
+    ? 'الربح '+fmtNum(sh.totals.profit)+' ج.م   ·   '+fmtNum(sh.totals.qty)+' علبة مباعة   ·   '+fmtNum(sh.totals.counted)+' صنف'
+    : fmtNum(sh.totals.qty)+' علبة مباعة   ·   '+fmtNum(sh.totals.counted)+' صنف';
+  g.fillText(summary, W-pad, 412);
   var y=headH;
   g.fillStyle='#eef2f1'; g.fillRect(pad-18, y-34, W-2*pad+36, 62);
   g.fillStyle='#5d6f6c'; g.font='700 26px '+F;
   g.textAlign='right'; g.fillText('الصنف', W-pad, y);
   g.textAlign='center';
-  g.fillText('علبة', 390, y);
-  g.fillText('الفلوس (ج.م)', 240, y);
-  g.fillText('الربح', 80, y);
+  g.fillText('علبة', qtyX, y);
+  g.fillText('الفلوس (ج.م)', moneyX, y);
+  if(showProfit) g.fillText('الربح', 80, y);
   rows.forEach(function(x,i){
     var ry=y+40+i*rowH+rowH/2;
     if(i%2===1){ g.fillStyle='#f7faf9'; g.fillRect(pad-18, ry-rowH/2, W-2*pad+36, rowH); }
     g.fillStyle='#10201d'; g.textAlign='right'; g.font='700 30px '+F;
     g.fillText(x.name, W-pad, ry);
     g.textAlign='center'; g.font='600 30px '+F;
-    g.fillText(fmtNum(x.sold), 390, ry);
+    g.fillText(fmtNum(x.sold), qtyX, ry);
     g.fillStyle='#0f766e'; g.font='800 30px '+F;
-    g.fillText(fmtNum(x.money), 240, ry);
-    g.fillStyle='#5d6f6c'; g.font='600 28px '+F;
-    g.fillText(fmtNum(x.profit), 80, ry);
+    g.fillText(fmtNum(x.money), moneyX, ry);
+    if(showProfit){
+      g.fillStyle='#5d6f6c'; g.font='600 28px '+F;
+      g.fillText(fmtNum(x.profit), 80, ry);
+    }
   });
   var fy=headH+Math.max(rows.length,1)*rowH+40;
   g.strokeStyle='#d9e2e0'; g.lineWidth=2;
@@ -844,7 +865,7 @@ function shareShift(sh){
 var SCREENS=['home','open','add','close','result','shifts','shift','items'];
 var TITLES={
   home:['جرد الوردية','جرد السجائر والفلوس'],
-  open:['أول الوردية','الخطوة ١ من ٣'],
+  open:['الحالي','الخطوة ١ من ٣'],
   add:['الإضافة','الخطوة ٢ من ٣'],
   close:['آخر الوردية','الخطوة ٣ من ٣'],
   result:['النتيجة','إجمالي الوردية'],
@@ -887,7 +908,7 @@ function go(name,a){
   ]); }
   if(name==='close'){ renderStep('close'); setBar([
     {id:'barBack', cls:'ghost', label:'رجوع', on:function(){ go('add'); }},
-    {id:'barNext', label:'شوف النتيجة', on:function(){ go('result'); }}
+    {id:'barFinish', label:'إنهاء الوردية', on:saveShift}
   ]); }
   if(name==='result'){ renderResult(); setBar([
     {id:'barBack', cls:'ghost', label:'رجوع', on:function(){ go('close'); }},
@@ -1008,7 +1029,7 @@ function addItem(){
   var inp=$('newItemInput');
   var v=String(inp.value||'').trim();
   if(!v){ inp.focus(); return; }
-  var it={id:uid('i'), name:v, buy:0, sell:0, hidden:false};
+  var it={id:uid('i'), name:v, sell:0, hidden:false};
   state.items.push(it);
   if(state.draft) state.draft.lines[it.id]={open:0, added:0, close:''};
   inp.value='';
