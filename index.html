@@ -1410,25 +1410,33 @@ function exportBackup(){
     toast('النسخة اتحفظت في التنزيلات');
   }catch(e){ toast('مش قادر أعمل النسخة'); }
 }
+function backupCaption(){
+  var n=state.shifts.length;
+  return 'نسخة جرد الوردية · '+fmtDate(todayISO())+(n?' · '+fmtNum(n)+' وردية':'');
+}
+/* The file goes straight to the phone's share sheet, so it never lands in Downloads. */
 function shareBackup(){
   var file=null;
   try{ file=backupFile(); }catch(e){ file=null; }
-  if(!file){ exportBackup(); return; }
-  if(!(window.File && file instanceof window.File)){ exportBackup(); return; }
-  if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+  if(!file){ toast('مش قادر أعمل النسخة'); return; }
+  var canFiles=false;
+  try{ canFiles=!!(window.File && file instanceof window.File && navigator.share && navigator.canShare && navigator.canShare({files:[file]})); }
+  catch(e){ canFiles=false; }
+  if(canFiles){
     var p=null;
-    try{ p=navigator.share({files:[file], title:'نسخة جرد الوردية', text:'نسخة جرد الوردية · '+fmtDate(todayISO())}); }
+    try{ p=navigator.share({files:[file], title:'نسخة جرد الوردية', text:backupCaption()}); }
     catch(e){ p=null; }
     if(p && typeof p.catch==='function'){
       p.catch(function(err){
         if(err && err.name==='AbortError') return;
-        exportBackup();
+        toast('المشاركة مش متاحة هنا — افتح البرنامج من كروم أو من أيقونته وجرّب تاني.');
       });
       return;
     }
     if(p===undefined) return;
+    return;
   }
-  exportBackup();
+  toast('المشاركة مش متاحة هنا — افتح البرنامج من كروم أو من أيقونته، أو نزّل الملف.');
 }
 function restoreBad(msg){ alert(msg||'الملف ده مش نسخة من البرنامج.'); }
 function applyRestore(data){
@@ -1468,14 +1476,15 @@ function backupCardHTML(){
   return '<details class="backup-disclosure">'
     +'<summary>نسخة احتياطية</summary>'
     +'<div class="backup-panel">'
-    +'<div class="h2" style="margin-top:12px">'+(n?'احفظ وردياتك في ملف':'رجّع وردياتك من ملف')+'</div>'
+    +'<div class="h2" style="margin-top:12px">'+(n?'ابعت وردياتك على واتساب':'رجّع وردياتك من ملف')+'</div>'
     +'<div class="note" style="margin:8px 0 0">الملف فيه الأصناف وأسعارها وكل الورديات — بيانات بس. البرنامج نفسه مش جواه، هو على اللينك.</div>'
+    +'<button class="btn wide" id="shareBackupBtn">ابعت النسخة على واتساب</button>'
+    +'<div class="note tight" style="margin-top:8px">الزرار ده بيفتح المشاركة وتبعتها على واتساب على طول — الملف مش بينزل على التليفون.</div>'
     +'<div class="row" style="gap:10px;margin-top:12px">'
-      +'<button class="btn small" id="exportBtn" style="flex:1">احفظ نسخة</button>'
       +'<button class="btn ghost small" id="restoreBtn" style="flex:1">رجّع من نسخة</button>'
+      +'<button class="btn ghost small" id="exportBtn" style="flex:1">تنزيل على التليفون</button>'
     +'</div>'
-    +'<button class="btn ghost small wide" id="shareBackupBtn">ابعت النسخة لنفسك على واتساب</button>'
-    +'<div class="note tight" style="margin-top:8px">«احفظ نسخة» بتنزّل الملف على التليفون. «رجّع من نسخة» بتفتح ملف النسخة اللي حفظته.</div>'
+    +'<div class="note tight" style="margin-top:8px">«رجّع من نسخة» بتفتح ملف النسخة اللي حفظته. «تنزيل على التليفون» لو المشاركة مش شغالة عندك.</div>'
     +'</div></details>';
 }
 /* ---------- nav ---------- */
