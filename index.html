@@ -921,7 +921,7 @@ function renderShift(){
   $('shareSheetBtn').addEventListener('click',function(){ shareShift(sh,true); });
   $('repBtn').addEventListener('click',function(){ go('report',sh.id); });
   $('delBtn').addEventListener('click',function(){
-    if(!confirm('تمسح وردية '+fmtDate(sh.date)+' ('+sh.type+')؟ مش هينرجع تاني.')) return;
+    if(!confirm('تمسح وردية '+fmtDate(sh.date)+(sh.type ? ` (${sh.type})` : '')+'؟ مش هينرجع تاني.')) return;
     var wasNewest=state.shifts.length && state.shifts[0].id===sh.id;
     state.shifts=state.shifts.filter(function(s){ return s.id!==sh.id; });
     if(wasNewest && state.draft && !draftHasData()){
