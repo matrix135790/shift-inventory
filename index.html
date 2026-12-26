@@ -939,7 +939,7 @@ function renderShifts(){
   });
   $('exportBtn').addEventListener('click',exportBackup);
   $('shareBackupBtn').addEventListener('click',shareBackup);
-  if($('shareBackupTxtBtn')) $('shareBackupTxtBtn').addEventListener('click',function(){ sendBackupText('manual'); });
+  $('shareBackupTxtBtn').addEventListener('click',function(){ sendBackupText('manual'); });
   if($('restoreTextBtn')) $('restoreTextBtn').addEventListener('click',restoreFromText);
   $('restoreBtn').addEventListener('click',function(){ $('restoreFile').click(); });
 }
@@ -1584,10 +1584,11 @@ function backupCardHTML(){
     +'<summary>نسخة احتياطية</summary>'
     +'<div class="backup-panel">'
     +'<div class="h2" style="margin-top:12px">'+(n?'ابعت وردياتك على واتساب':'رجّع وردياتك من ملف')+'</div>'
-    +'<div class="note" style="margin:8px 0 0">الملف فيه الأصناف وأسعارها وكل الورديات — بيانات بس. البرنامج نفسه مش جواه، هو على اللينك.</div>'
-    +'<button class="btn wide" id="shareBackupBtn">ابعت النسخة على واتساب</button>'
-    +'<div class="note tight" style="margin-top:8px">بيبعت الملف نفسه — مش بينزل على التليفون. لو واتساب رفض الملف، بيبعته كرسالة نص، والترجيع منها بنفس الطريقة.</div>'
-    +'<button class="btn ghost small wide" id="shareBackupTxtBtn">ابعت النسخة كرسالة نص</button>'
+    +'<div class="note" style="margin:8px 0 0">النسخة فيها الأصناف وأسعارها وكل الورديات — بيانات بس. البرنامج نفسه مش جواه، هو على اللينك.</div>'
+    +'<button class="btn wide" id="shareBackupTxtBtn">ابعت النسخة كرسالة نص</button>'
+    +'<div class="note tight" style="margin-top:8px">بيفتح واتساب برسالة جاهزة فيها النسخة — ابعتها لنفسك. دي الطريقة اللي بترجع منها على طول.</div>'
+    +'<button class="btn ghost small wide" id="shareBackupBtn">ابعت الملف (لو المتصفح بيقبل)</button>'
+    +'<div class="note tight" style="margin-top:8px">الملف JSON بيتبعت على واتساب من غير ما ينزل على التليفون، بس مش كل التليفونات بتقبله — لو مش ظاهر، استخدم الرسالة النصية.</div>'
     +'<div class="row" style="gap:10px;margin-top:12px">'
       +'<button class="btn ghost small" id="restoreBtn" style="flex:1">رجّع من نسخة</button>'
       +'<button class="btn ghost small" id="exportBtn" style="flex:1">تنزيل على التليفون</button>'
