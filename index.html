@@ -938,6 +938,7 @@ function renderShifts(){
   });
   $('exportBtn').addEventListener('click',exportBackup);
   $('shareBackupBtn').addEventListener('click',shareBackup);
+  if($('shareBackupImgBtn')) $('shareBackupImgBtn').addEventListener('click',shareBackupImage);
   $('restoreBtn').addEventListener('click',function(){ $('restoreFile').click(); });
 }
 function renderShift(){
@@ -1414,29 +1415,103 @@ function backupCaption(){
   var n=state.shifts.length;
   return 'نسخة جرد الوردية · '+fmtDate(todayISO())+(n?' · '+fmtNum(n)+' وردية':'');
 }
-/* The file goes straight to the phone's share sheet, so it never lands in Downloads. */
+function backupTextFile(){
+  var json=JSON.stringify(backupPayload());
+  try{ return new File([json], backupFileName().replace(/\.json$/,'.txt'), {type:'text/plain'}); }
+  catch(e){ return null; }
+}
+/* A readable picture of the backup, for when WhatsApp won't take the file at all. */
+function backupCanvas(){
+  var W=1000, pad=56, H=720;
+  var n=state.shifts.length, last=state.shifts[0];
+  var c=document.createElement('canvas'); c.width=W; c.height=H;
+  var g=c.getContext('2d');
+  var F='"Noto Kufi Arabic","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif';
+  g.textBaseline='middle'; g.direction='rtl'; g.textAlign='right';
+  g.fillStyle='#ffffff'; g.fillRect(0,0,W,H);
+  g.fillStyle='#0f766e'; g.fillRect(0,0,W,190);
+  g.fillStyle='#ffffff';
+  g.font='800 54px '+F; g.fillText('نسخة جرد الوردية', W-pad, 76);
+  g.font='500 32px '+F; g.fillText(fmtDate(todayISO())+' · '+fmtTime(new Date().toISOString()), W-pad, 140);
+  var y=290;
+  function row(txt,size,color){ g.fillStyle=color; g.font='700 '+size+'px '+F; g.fillText(txt, W-pad, y); y+=84; }
+  row('الأصناف: '+fmtNum(state.items.length)+' صنف', 40, '#132522');
+  row('الورديات المحفوظة: '+fmtNum(n)+' وردية', 40, '#132522');
+  if(last) row('آخر وردية: '+fmtDate(last.date)+' · '+fmtNum(last.totals.money)+' ج.م', 38, '#0f766e');
+  g.fillStyle='#5d6f6c'; g.font='600 28px '+F;
+  g.fillText('الصورة دي ملخص للقراءة بس. الملف اللي بيترجع منه', W-pad, y+34);
+  g.fillText('هو النسخة اللي بتتبعت من زرار «ابعت الملف على واتساب».', W-pad, y+80);
+  return c;
+}
+function backupImageFile(){
+  var blob=null;
+  try{ blob=canvasBlob(backupCanvas()); }catch(e){ return null; }
+  if(!blob) return null;
+  try{ return new File([blob], 'نسخة-جرد-الوردية-'+todayISO()+'.png', {type:'image/png'}); }
+  catch(e){ return null; }
+}
+function canShareFile(f){
+  try{ return !!(f && window.File && f instanceof window.File && navigator.share && navigator.canShare && navigator.canShare({files:[f]})); }
+  catch(e){ return false; }
+}
+/* One share attempt: resolves {ok:true}, or {ok:false, err}. */
+function shareFileNow(f){
+  try{
+    var p=navigator.share({files:[f], title:'نسخة جرد الوردية', text:backupCaption()});
+    if(p===undefined) return Promise.resolve({ok:true});
+    return p.then(function(){ return {ok:true}; }, function(err){ return {ok:false, err:err}; });
+  }catch(e){ return Promise.resolve({ok:false, err:e}); }
+}
+/* .txt first (WhatsApp takes text/plain), then the .json file, then a picture.
+   Every dead end says what happened, and records it in the app's own error monitoring. */
+function shareDiag(stage,detail){
+  try{ if(window.Sentry && typeof Sentry.captureMessage==='function') Sentry.captureMessage('backup-share '+stage+' '+detail,'info'); }catch(e){}
+}
 function shareBackup(){
-  var file=null;
-  try{ file=backupFile(); }catch(e){ file=null; }
-  if(!file){ toast('مش قادر أعمل النسخة'); return; }
-  var canFiles=false;
-  try{ canFiles=!!(window.File && file instanceof window.File && navigator.share && navigator.canShare && navigator.canShare({files:[file]})); }
-  catch(e){ canFiles=false; }
-  if(canFiles){
-    var p=null;
-    try{ p=navigator.share({files:[file], title:'نسخة جرد الوردية', text:backupCaption()}); }
-    catch(e){ p=null; }
-    if(p && typeof p.catch==='function'){
-      p.catch(function(err){
-        if(err && err.name==='AbortError') return;
-        toast('المشاركة مش متاحة هنا — افتح البرنامج من كروم أو من أيقونته وجرّب تاني.');
-      });
-      return;
-    }
-    if(p===undefined) return;
+  var cands=[];
+  var txt=backupTextFile();
+  if(canShareFile(txt)) cands.push({kind:'txt', file:txt});
+  var json=backupFile();
+  if(canShareFile(json)) cands.push({kind:'json', file:json});
+  var img=backupImageFile();
+  if(canShareFile(img)) cands.push({kind:'png', file:img});
+  if(!cands.length){
+    shareDiag('none','no-file-share');
+    toast('المتصفح ده مش بيشارك ملفات — افتح البرنامج من كروم أو من أيقونته، أو نزّل الملف.');
     return;
   }
-  toast('المشاركة مش متاحة هنا — افتح البرنامج من كروم أو من أيقونته، أو نزّل الملف.');
+  var i=0;
+  function next(){
+    if(i>=cands.length){
+      shareDiag('failed','tried-'+cands.length);
+      toast('مش قادر أبعت النسخة من المتصفح ده. جرّب «ابعت صورة النسخة» أو «تنزيل على التليفون».');
+      return;
+    }
+    var c=cands[i++];
+    shareFileNow(c.file).then(function(r){
+      if(r.ok){ shareDiag('sent',c.kind); return; }
+      if(r.err && r.err.name==='AbortError'){
+        shareDiag('abort',c.kind);
+        toast('المشاركة اتقفلت. لو واتساب مش ظاهر في الشيت، دوس «ابعت صورة النسخة».');
+        return;
+      }
+      shareDiag('error',c.kind+'-'+((r.err&&r.err.name)||'unknown'));
+      next();
+    });
+  }
+  next();
+}
+function shareBackupImage(){
+  var f=backupImageFile();
+  if(!f || !canShareFile(f)){
+    toast('الصورة مش هتتبعت من المتصفح ده — افتح البرنامج من كروم أو من أيقونته، أو نزّل الملف.');
+    return;
+  }
+  shareFileNow(f).then(function(r){
+    if(r.ok) return;
+    if(r.err && r.err.name==='AbortError') return;
+    toast('الصورة مش بتتبعت. جرّب «تنزيل على التليفون».');
+  });
 }
 function restoreBad(msg){ alert(msg||'الملف ده مش نسخة من البرنامج.'); }
 function applyRestore(data){
@@ -1479,12 +1554,14 @@ function backupCardHTML(){
     +'<div class="h2" style="margin-top:12px">'+(n?'ابعت وردياتك على واتساب':'رجّع وردياتك من ملف')+'</div>'
     +'<div class="note" style="margin:8px 0 0">الملف فيه الأصناف وأسعارها وكل الورديات — بيانات بس. البرنامج نفسه مش جواه، هو على اللينك.</div>'
     +'<button class="btn wide" id="shareBackupBtn">ابعت النسخة على واتساب</button>'
-    +'<div class="note tight" style="margin-top:8px">الزرار ده بيفتح المشاركة وتبعتها على واتساب على طول — الملف مش بينزل على التليفون.</div>'
+    +'<div class="note tight" style="margin-top:8px">بيفتح المشاركة وتبعتها على واتساب على طول — الملف مش بينزل على التليفون.</div>'
+    +'<button class="btn ghost small wide" id="shareBackupImgBtn">ابعت صورة النسخة</button>'
+    +'<div class="note tight" style="margin-top:8px">لو الملف مش ظاهر في واتساب، ابعت الصورة دي. الصورة للقراءة بس — الملف هو اللي بيترجع منه.</div>'
     +'<div class="row" style="gap:10px;margin-top:12px">'
       +'<button class="btn ghost small" id="restoreBtn" style="flex:1">رجّع من نسخة</button>'
       +'<button class="btn ghost small" id="exportBtn" style="flex:1">تنزيل على التليفون</button>'
     +'</div>'
-    +'<div class="note tight" style="margin-top:8px">«رجّع من نسخة» بتفتح ملف النسخة اللي حفظته. «تنزيل على التليفون» لو المشاركة مش شغالة عندك.</div>'
+    +'<div class="note tight" style="margin-top:8px">«رجّع من نسخة» بتفتح ملف النسخة اللي حفظته (json أو txt).</div>'
     +'</div></details>';
 }
 /* ---------- nav ---------- */
