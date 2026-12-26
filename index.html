@@ -195,6 +195,12 @@ nav.tabs button[aria-current="page"]{color:var(--accent); background:var(--accen
 .backup-disclosure summary::after{content:""; width:8px; height:8px; border-left:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(-45deg); margin-right:auto; transition:transform .15s ease}
 .backup-disclosure[open] summary::after{transform:rotate(135deg)}
 .backup-panel{padding:0 14px 14px; border-top:1px solid var(--line)}
+.adv-disclosure{margin-top:14px; border:1px solid var(--line); border-radius:14px; background:var(--input-bg)}
+.adv-disclosure summary{display:flex; align-items:center; min-height:44px; padding:0 12px; font-weight:700; color:var(--muted); cursor:pointer; list-style:none; font-size:14px}
+.adv-disclosure summary::-webkit-details-marker{display:none}
+.adv-disclosure summary::after{content:none}
+.adv-disclosure summary::marker{content:''}
+.adv-panel{padding:10px 12px 12px; border-top:1px solid var(--line)}
 textarea.restore-ta{width:100%; min-height:96px; padding:10px 13px; border:1px solid var(--line); border-radius:14px; background:var(--input-bg); color:var(--ink); font-size:15px; line-height:1.4; resize:vertical; font-family:inherit; direction:ltr; text-align:left; margin-top:8px}
 .chip{font-size:12px; font-weight:800; padding:5px 10px; border-radius:999px; background:var(--chip); color:var(--accent); white-space:nowrap}
 .chip.m{background:var(--warn-bg); color:var(--warn)}
@@ -425,22 +431,41 @@ function digitsOnly(v){
 function sanitizeQty(v){ return digitsOnly(String(v)).slice(0,5); }
 /* Both keyboards send a decimal separator: "," on the Arabic layout, "٫" on some phones.
    Map every separator to "." and stop at a second one, so "12,5" is 12.5 and never 125. */
-function priceDigits(v){
-  var s=String(v), out='';
-  for(var i=0;i<s.length;i++){
+/* One price parser for every separator: "1,250" and "1.250" are 1250, "12,5" is 12.5. */
+function parsePrice(v){
+  var s=String(v==null?'':v), out='', i;
+  for(i=0;i<s.length;i++){
     var c=s.charAt(i), a=AR_D.indexOf(c), f=FA_D.indexOf(c);
     if(a>=0) out+=String(a);
     else if(f>=0) out+=String(f);
     else if(c>='0'&&c<='9') out+=c;
-    else if(c==='.'||c===','||c==='\u066B'||c==='\u060C') out+='.';
+    else if(c==='.'||c===','||c==='\u066B'||c==='\u060C') out+=c;
   }
-  return out;
+  s=out.replace(/\u066B|\u060C/g,'.');
+  if(!s) return '';
+  var hasDot=s.indexOf('.')>=0, hasComma=s.indexOf(',')>=0;
+  if(hasDot && hasComma){
+    s=s.replace(/,/g,'');                      /* both: commas are thousands */
+  } else if(hasComma){
+    var parts=s.split(','), last=parts[parts.length-1];
+    if(parts.length===2 && last.length===3 && parts[0].length<=3){
+      s=parts[0]+last;                         /* 1,250 -> 1250 */
+    } else if(last.length>0 && last.length<=2){
+      s=parts.slice(0,-1).join('')+'.'+last;   /* 12,5 -> 12.5 */
+    } else {
+      s=parts.join('');                        /* 1,234,567 -> 1234567 */
+    }
+  }
+  i=s.indexOf('.');
+  if(i>=0) s=s.slice(0,i+1)+s.slice(i+1).replace(/\./g,'');
+  var p2=s.split('.');
+  p2[0]=p2[0].slice(0,6);
+  if(p2.length>1) p2[1]=p2[1].slice(0,2);
+  s=p2.join('.');
+  if(s===''||s==='.') return '';
+  return s;
 }
-function sanitizePrice(v){
-  var s=priceDigits(v), i=s.indexOf('.');
-  if(i<0) return s.slice(0,6);
-  return s.slice(0,i).slice(0,6)+'.'+s.slice(i+1).split('.')[0].slice(0,2);
-}
+function sanitizePrice(v){ return parsePrice(v); }
 function normSearch(s){
   return String(s).replace(/[\u0623\u0625\u0622\u0627]/g,'\u0627')
     .replace(/[\u0649\u064A]/g,'\u064A').replace(/\u0629/g,'\u0647')
@@ -988,7 +1013,7 @@ function renderItems(){
         +'<button class="mini del" data-act="del" aria-label="مسح الصنف">'+SVG_TRASH+'</button>'
       +'</div>'
       +'<div class="prices">'
-        +'<label class="pf"><span>سعر البيع</span><input type="text" inputmode="decimal" data-f="sell" value="'+(it.sell?fmtNum(it.sell):'')+'" aria-label="سعر البيع"></label>'
+        +'<label class="pf"><span>سعر البيع</span><input type="text" inputmode="decimal" data-f="sell" value="'+(it.sell?String(it.sell):'')+'" aria-label="سعر البيع"></label>'
         +'<button class="mini" data-act="up" aria-label="فوق">'+SVG_UP+'</button>'
         +'<button class="mini" data-act="down" aria-label="تحت">'+SVG_DOWN+'</button>'
         +'<button class="mini" data-act="hide" aria-pressed="'+(it.hidden?'true':'false')+'" aria-label="'+(it.hidden?'إظهار':'إخفاء')+'">'+(it.hidden?SVG_EYE_OFF:SVG_EYE)+'</button>'
@@ -1397,9 +1422,16 @@ function canvasBlob(c){
 }
 
 /* ---------- backup / restore ---------- */
+function backupDraft(){
+  var d=state.draft;
+  if(!d || !d.lines || !d.date) return null;
+  if(!draftActive(d)) return null;
+  return {date:d.date, type:d.type||'', startedAt:d.startedAt||'', updatedAt:d.updatedAt||'',
+    addedAt:d.addedAt||'', started:!!d.started, step:d.step||'open', lines:d.lines, typed:d.typed||{}};
+}
 function backupPayload(){
   return {app:'shift-inventory', type:'backup', version:2, exportedAt:new Date().toISOString(),
-    items:state.items, shifts:state.shifts};
+    items:state.items, shifts:state.shifts, draft:backupDraft()};
 }
 function backupFileName(){ return 'نسخة-جرد-الوردية-'+todayISO()+'.json'; }
 function backupFile(){
@@ -1473,8 +1505,9 @@ function openWhatsApp(text){
 }
 function sendBackupText(reason){
   backupToken().then(function(token){
-    if(token.length>3000){
-      toast('النسخة النصية طويلة على رسالة واتساب — ابعت الملف أو نزّله على التليفون.');
+    if(token.length>2500){
+      shareDiag('text-too-long',String(token.length));
+      toast('النسخة كبرت على رسالة واتساب ('+fmtNum(token.length)+' حرف) — ابعت الملف بدل الرسالة.');
       return;
     }
     shareDiag('text',reason||'manual');
@@ -1483,40 +1516,27 @@ function sendBackupText(reason){
     toast('المتصفح ده مش قادر يجهّز النسخة النصية — استخدم «تنزيل على التليفون».');
   });
 }
-/* ---------- share the file, fall back to the text message ---------- */
+/* One tap, one share call: the .txt file with the same JSON. Nothing is awaited before the
+   call — Chrome drops the tap's activation on an await and the sheet then never opens. */
 function shareBackup(){
-  var cands=[];
-  var json=backupFile();
-  if(canShareFile(json)) cands.push({kind:'json', file:json});
-  var txt=backupTextFile();
-  if(canShareFile(txt)) cands.push({kind:'txt', file:txt});
-  if(!cands.length){
+  var f=backupTextFile();
+  if(!canShareFile(f)){
     shareDiag('none','no-file-share');
-    toast('المتصفح ده مش بيشارك ملفات — هبعتلك النسخة كرسالة على واتساب.');
-    sendBackupText('no-file-share');
+    exportBackup();
+    toast('اتحفظت في التنزيلات. ابعتها من واتساب: المشبك ← مستند ← التنزيلات.');
     return;
   }
-  var i=0;
-  function next(){
-    if(i>=cands.length){
-      shareDiag('failed','tried-'+cands.length);
-      toast('واتساب مش قبل الملف — هبعتلك النسخة كرسالة.');
-      sendBackupText('files-failed');
+  shareFileNow(f).then(function(r){
+    if(r.ok){ shareDiag('sent','txt'); return; }
+    if(r.err && r.err.name==='AbortError'){
+      shareDiag('abort','txt');
+      toast('المشاركة اتقفلت. لو واتساب مش ظاهر، نزّل الملف وابعته من واتساب: المشبك ← مستند ← التنزيلات.');
       return;
     }
-    var c=cands[i++];
-    shareFileNow(c.file).then(function(r){
-      if(r.ok){ shareDiag('sent',c.kind); return; }
-      if(r.err && r.err.name==='AbortError'){
-        shareDiag('abort',c.kind);
-        toast('المشاركة اتقفلت. لو واتساب مش ظاهر، دوس «ابعت النسخة كرسالة نص».');
-        return;
-      }
-      shareDiag('error',c.kind+'-'+((r.err&&r.err.name)||'unknown'));
-      next();
-    });
-  }
-  next();
+    shareDiag('error','txt-'+((r.err&&r.err.name)||'unknown'));
+    exportBackup();
+    toast('اتحفظت في التنزيلات. ابعتها من واتساب: المشبك ← مستند ← التنزيلات.');
+  });
 }
 /* ---------- restore from the WhatsApp text ---------- */
 function restoreFromText(){
@@ -1553,14 +1573,26 @@ function applyRestore(data){
   if(shifts!==undefined && shifts!==null && !Array.isArray(shifts)){ restoreBad('الورديات اللي في الملف مش مقروءة.'); return; }
   var list=(shifts||[]).filter(function(sh){ return sh && typeof sh==='object' && sh.date && Array.isArray(sh.lines); });
   var last=list[0];
+  var inDraft=data.draft && typeof data.draft==='object' && data.draft.date && data.draft.lines;
   var msg='الملف فيه '+fmtNum(items.length)+' صنف و'+fmtNum(list.length)+' وردية'
-    +(last?'، آخرها '+fmtDate(last.date):'')+'.\n\nهيستبدل اللي على التليفون دلوقتي'
+    +(last?'، آخرها '+fmtDate(last.date):'')
+    +(inDraft?'، ومعاهم الوردية المفتوحة ('+fmtDate(data.draft.date)+')':'')
+    +'.\n\nهيستبدل اللي على التليفون دلوقتي'
     +(draftHasData()?' والجرد اللي فاتح هيتلغي':'')+'.\n\nترجّع؟';
   if(!confirm(msg)) return;
   var next;
   try{ next=normalize({items:items, shifts:list, draft:null}); }
   catch(e){ restoreBad('الملف فيه بيانات مش مقروءة.'); return; }
   state.items=next.items; state.shifts=next.shifts; state.draft=null;
+  if(inDraft){
+    try{
+      state.draft={date:String(data.draft.date), type:String(data.draft.type||''),
+        startedAt:String(data.draft.startedAt||''), updatedAt:String(data.draft.updatedAt||''),
+        addedAt:String(data.draft.addedAt||''), started:!!data.draft.started,
+        step:String(data.draft.step||'open'), lines:data.draft.lines,
+        typed:data.draft.typed||{open:{},add:{},close:{}}};
+    }catch(e){ state.draft=null; }
+  }
   ensureDraft();
   if(!save()){ alert('مش قادر أحفظ على الموبايل. اقفل التطبيقات التانية وجرّب تاني.'); return; }
   toast('رجعت النسخة ✓');
@@ -1583,21 +1615,19 @@ function backupCardHTML(){
   return '<details class="backup-disclosure">'
     +'<summary>نسخة احتياطية</summary>'
     +'<div class="backup-panel">'
-    +'<div class="h2" style="margin-top:12px">'+(n?'ابعت وردياتك على واتساب':'رجّع وردياتك من ملف')+'</div>'
-    +'<div class="note" style="margin:8px 0 0">النسخة فيها الأصناف وأسعارها وكل الورديات — بيانات بس. البرنامج نفسه مش جواه، هو على اللينك.</div>'
-    +'<button class="btn wide" id="shareBackupTxtBtn">ابعت النسخة كرسالة نص</button>'
-    +'<div class="note tight" style="margin-top:8px">بيفتح واتساب برسالة جاهزة فيها النسخة — ابعتها لنفسك. دي الطريقة اللي بترجع منها على طول.</div>'
-    +'<button class="btn ghost small wide" id="shareBackupBtn">ابعت الملف (لو المتصفح بيقبل)</button>'
-    +'<div class="note tight" style="margin-top:8px">الملف JSON بيتبعت على واتساب من غير ما ينزل على التليفون، بس مش كل التليفونات بتقبله — لو مش ظاهر، استخدم الرسالة النصية.</div>'
-    +'<div class="row" style="gap:10px;margin-top:12px">'
-      +'<button class="btn ghost small" id="restoreBtn" style="flex:1">رجّع من نسخة</button>'
-      +'<button class="btn ghost small" id="exportBtn" style="flex:1">تنزيل على التليفون</button>'
-    +'</div>'
-    +'<div class="note tight" style="margin-top:8px">«رجّع من نسخة» بتفتح ملف النسخة اللي حفظته (json أو txt).</div>'
-    +'<div class="h2" style="margin-top:16px">رجّع من رسالة واتساب</div>'
-    +'<div class="note tight" style="margin-top:6px">الصق الرسالة اللي جتلك من البرنامج على واتساب هنا كلها، واضغط «رجّع من النص».</div>'
-    +'<textarea id="restoreText" class="restore-ta" rows="3" placeholder="SI1..."></textarea>'
-    +'<button class="btn ghost small wide" id="restoreTextBtn">رجّع من النص</button>'
+    +'<div class="note" style="margin:12px 0 0">نسخة من الأصناف والأسعار وكل الورديات — تتبعت على واتساب، وترجع منها على طول.</div>'
+    +'<button class="btn wide" id="shareBackupBtn">ابعت النسخة على واتساب</button>'
+    +'<button class="btn ghost small wide" id="restoreBtn">رجّع من نسخة</button>'
+    +'<details class="adv-disclosure">'
+      +'<summary>خيارات متقدمة</summary>'
+      +'<div class="adv-panel">'
+        +'<button class="btn ghost small wide" id="exportBtn">تنزيل الملف على التليفون</button>'
+        +'<button class="btn ghost small wide" id="shareBackupTxtBtn">ابعت النسخة كرسالة نص</button>'
+        +'<div class="note tight" style="margin-top:10px">لو النسخة عندك كنص على واتساب، الصقها هنا.</div>'
+        +'<textarea id="restoreText" class="restore-ta" rows="3" placeholder="الصق النص هنا"></textarea>'
+        +'<button class="btn ghost small wide" id="restoreTextBtn">رجّع من النص</button>'
+      +'</div>'
+    +'</details>'
     +'</div></details>';
 }
 /* ---------- nav ---------- */
@@ -1708,8 +1738,7 @@ $('itemsList').addEventListener('input',function(e){
   if(!it) return;
   var f=inp.dataset.f;
   if(f==='name'){ it.name=inp.value; saveSoon(); return; }
-  var v=sanitizePrice(inp.value);
-  if(inp.value!==v) inp.value=v;
+  var v=parsePrice(inp.value);
   it[f]= v===''?0:Number(v);
   saveSoon();
 });
@@ -1723,6 +1752,13 @@ $('itemsList').addEventListener('change',function(e){
     var v=String(inp.value||'').trim();
     if(!v){ inp.value=it.name; toast('الاسم مينفعش يبقى فاضي'); return; }
     it.name=v; inp.value=v; save(); toast('اتغيّر الاسم');
+    return;
+  }
+  if(inp.dataset.f==='sell'){
+    var pv=parsePrice(inp.value);
+    it.sell=pv===''?0:Number(pv);
+    inp.value=pv===''?'':String(it.sell);
+    save();
   }
 });
 $('itemsList').addEventListener('click',function(e){
