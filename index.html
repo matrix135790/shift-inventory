@@ -187,6 +187,8 @@ nav.tabs button[aria-current="page"]{color:var(--accent); background:var(--accen
 .shiftrow .d b{display:block; font-size:17px}
 .shiftrow .d span{font-size:13px; color:var(--muted)}
 .shiftrow .n{font-size:19px; font-weight:800; direction:ltr; unicode-bidi:isolate; white-space:nowrap}
+.shiftrow.open{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent),var(--shadow)}
+.shiftrow .n.dash{font-size:15px; font-weight:700; color:var(--muted)}
 .backup-disclosure{margin-top:14px; border:1px solid var(--line); border-radius:14px; background:var(--card); box-shadow:0 1px 4px rgba(20,47,42,.035); overflow:hidden}
 .backup-disclosure summary{display:flex; align-items:center; min-height:48px; padding:0 14px; font-weight:700; color:var(--muted); cursor:pointer; list-style:none; user-select:none}
 .backup-disclosure summary::-webkit-details-marker{display:none}
@@ -556,7 +558,7 @@ function newDraft(){
   var lines={};
   state.items.forEach(function(it){ lines[it.id]={open:carried(it.id), added:0, close:''}; });
   var now=new Date().toISOString();
-  return {date:todayISO(), type:'', lines:lines, step:'open', startedAt:now, updatedAt:now, addedAt:'', typed:{open:{},add:{},close:{}}};
+  return {date:todayISO(), type:'', lines:lines, step:'open', startedAt:now, updatedAt:now, addedAt:'', started:false, typed:{open:{},add:{},close:{}}};
 }
 function ensureDraft(){
   if(!state.draft) state.draft=newDraft();
@@ -568,6 +570,7 @@ function ensureDraft(){
   if(!state.draft.typed.add) state.draft.typed.add={};
   if(!state.draft.typed.close) state.draft.typed.close={};
   if(!state.draft.step) state.draft.step='open';
+  if(typeof state.draft.started!=='boolean') state.draft.started=false;
   if(!state.draft.updatedAt) state.draft.updatedAt=state.draft.startedAt||'';
   return state.draft;
 }
@@ -590,6 +593,32 @@ function countHasTyped(kind){
     if(touched[id]&&l&&l[field]!==''&&l[field]!==null&&l[field]!==undefined) return true;
   }
   return false;
+}
+/* The open shift counts as started once it has data, a typed number, or the user moved past the first screen. */
+function draftActive(d){
+  d=d||state.draft;
+  if(!d||!d.lines) return false;
+  if(d.started===true) return true;
+  if(draftHasData()) return true;
+  if(d.step && d.step!=='open') return true;
+  return countHasTyped('open')||countHasTyped('add')||countHasTyped('close');
+}
+function draftCountedCount(){
+  var d=state.draft, n=0;
+  if(!d||!d.lines) return 0;
+  state.items.forEach(function(it){ if(counted(d.lines[it.id])) n++; });
+  return n;
+}
+function startDraft(){
+  var d=ensureDraft();
+  if(!d.started){ d.started=true; d.startedAt=d.startedAt||new Date().toISOString(); }
+  save();
+  go('open');
+}
+function resumeDraft(){
+  var st=state.draft&&state.draft.step;
+  if(st!=='open'&&st!=='add'&&st!=='close'&&st!=='result') st='open';
+  go(st);
 }
 function clearCountEntries(kind){
   var d=state.draft, touched=d&&d.typed&&d.typed[kind], field=kind==='add'?'added':kind;
@@ -642,7 +671,7 @@ function countOrder(){
 /* ---------- render: home ---------- */
 function renderHome(){
   ensureDraft();
-  var d=state.draft, has=draftHasData();
+  var d=state.draft, has=draftActive(d);
   var noPrice=state.items.filter(function(it){ return num(it.sell)<=0; }).length;
   var h='';
   if(has){
@@ -676,8 +705,8 @@ function renderHome(){
       +'</div>';
   }
   $('homeBody').innerHTML=h;
-  if($('startBtn')) $('startBtn').addEventListener('click',function(){ go('open'); });
-  if($('resumeBtn')) $('resumeBtn').addEventListener('click',function(){ go(d.step||'open'); });
+  if($('startBtn')) $('startBtn').addEventListener('click',startDraft);
+  if($('resumeBtn')) $('resumeBtn').addEventListener('click',resumeDraft);
   if($('repDraftBtn')) $('repDraftBtn').addEventListener('click',function(){ go('report','draft'); });
   if($('restartBtn')) $('restartBtn').addEventListener('click',function(){
     if(!confirm('تبدأ وردية جديدة وتلغي الجرد اللي فاتح؟')) return;
@@ -879,7 +908,16 @@ function ledgerHTML(data){
 /* ---------- render: shifts ---------- */
 function renderShifts(){
   var box=$('shiftsList'), h='';
-  if(!state.shifts.length){
+  var d=state.draft, active=draftActive(d);
+  if(active){
+    var c=draftCountedCount();
+    h+='<button type="button" class="shiftrow open" id="draftRow">'
+      +'<span class="chip">مفتوحة</span>'
+      +'<span class="d"><b>'+fmtDate(d.date)+'</b><span>'+(d.startedAt?'بداية '+fmtTime(d.startedAt)+' · ':'')+itemsWord(c)+' · دوس تكمّل</span></span>'
+      +'<span class="n dash">›</span>'
+      +'</button>';
+  }
+  if(!state.shifts.length && !active){
     h='<div class="empty">لسه مفيش ورديات محفوظة.<br>ابدأ وردية من الرئيسية.</div>';
   }
   state.shifts.forEach(function(sh){
@@ -893,7 +931,9 @@ function renderShifts(){
   });
   h+=backupCardHTML();
   box.innerHTML=h;
-  Array.prototype.forEach.call(box.querySelectorAll('.shiftrow'),function(b){
+  setSub(active?'المفتوحة والمحفوظة':'المحفوظة');
+  if($('draftRow')) $('draftRow').addEventListener('click',resumeDraft);
+  Array.prototype.forEach.call(box.querySelectorAll('.shiftrow[data-id]'),function(b){
     b.addEventListener('click',function(){ go('shift',b.dataset.id); });
   });
   $('exportBtn').addEventListener('click',exportBackup);
