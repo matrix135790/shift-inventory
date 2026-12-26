@@ -254,6 +254,7 @@ html[data-theme="dark"] .toast{background:#e9f1ef; color:#10201d}
 .ledger tfoot th,.ledger tfoot td{background:var(--accent-soft);border-bottom:0;font-size:11px;font-weight:800;padding-top:10px;padding-bottom:10px}
 .ledger tfoot td{font-size:10px;direction:ltr;unicode-bidi:isolate;color:var(--accent)}
 .ledger .l-blank{color:var(--muted)!important}
+.ledger .tot-unit{display:block; font-size:11px; font-weight:600; color:var(--muted)}
 .ledger .l-neg{color:var(--neg)!important;font-weight:800}
 .ledger-meta{margin:0 3px 10px}
 .ledger-meta .cardmeta{margin-top:3px}
@@ -921,7 +922,7 @@ function ledgerHTML(data){
   var aria=['','','الصنف ما اتعدّش','المباع مش محسوب','الفلوس مش محسوبة'];
   function cells(values){ return values.map(function(v,i){ return ledgerNumber(v,aria[i]); }).join(''); }
   var rows=data.rows.map(function(l){ return '<tr><th scope="row">'+esc(l.name)+'</th>'+cells(l.values)+'</tr>'; }).join('');
-  var totals='<tr><th scope="row">الإجمالي (ج.م)</th>'+data.totals.map(function(v,i){ return ledgerMoneyNumber(v,'إجمالي العمود غير محسوب'); }).join('')+'</tr>';
+  var totals='<tr><th scope="row">الإجمالي <span class="tot-unit">(بالجنيه)</span></th>'+data.totals.map(function(v,i){ return ledgerMoneyNumber(v,'إجمالي العمود غير محسوب'); }).join('')+'</tr>';
   var h='<div class="ledger-frame"><table class="ledger" aria-label="ورقة الوردية">'
     +'<colgroup><col class="l-name"><col class="l-qty" span="4"><col class="l-money"></colgroup>'
     +'<thead><tr><th scope="col">الصنف</th><th scope="col" aria-label="رصيد أول الوردية">رصيد</th>'
