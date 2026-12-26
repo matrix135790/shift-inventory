@@ -247,6 +247,16 @@ html[data-theme="dark"] .toast{background:#e9f1ef; color:#10201d}
 .ledger-meta{margin:0 3px 10px}
 .ledger-meta .cardmeta{margin-top:3px}
 .ledger-share.btn{margin-bottom:10px;min-height:44px;color:var(--accent);border-color:var(--line)}
+/* Shift report: the same paper sheet for a closed shift and for the open one. */
+.rep-strip{background:var(--accent-soft);border:1px solid var(--line);border-radius:14px;padding:11px 14px;margin:0 0 14px;text-align:center;font-weight:800;font-size:15px;color:var(--accent)}
+.rep-add{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;margin-bottom:14px}
+.rep-add .hd{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.rep-add .hd b{flex:1;min-width:0;font-size:16px;font-weight:800}
+.rep-arow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.rep-arow .nm{flex:1;min-width:0;font-weight:700;font-size:15.5px;line-height:1.3}
+.rep-arow .nm span{display:block;font-size:12.5px;color:var(--muted);font-weight:600}
+.rep-arow .pl{font-weight:800;font-size:17px;color:var(--accent);direction:ltr;unicode-bidi:isolate}
+.rep-foot{font-size:13px;color:var(--muted);font-weight:700;text-align:center;padding-top:9px;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -286,6 +296,7 @@ html[data-theme="dark"] .toast{background:#e9f1ef; color:#10201d}
   <section id="s-result" hidden><div id="resultBody"></div></section>
   <section id="s-shifts" hidden><div id="shiftsList"></div></section>
   <section id="s-shift" hidden><div id="shiftBody"></div></section>
+  <section id="s-report" hidden><div id="reportBody"></div></section>
 
   <section id="s-items" hidden>
     <div class="card">
@@ -407,15 +418,23 @@ function digitsOnly(v){
   return out;
 }
 function sanitizeQty(v){ return digitsOnly(String(v)).slice(0,5); }
-function sanitizePrice(v){
-  var s=digitsOnly(String(v)), dot=String(v).indexOf('.');
-  if(dot>=0 && s.length){
-    var i=String(v).indexOf('.');
-    var intPart=digitsOnly(String(v).slice(0,i)).slice(0,6);
-    var decPart=digitsOnly(String(v).slice(i+1)).slice(0,2);
-    return intPart+'.'+decPart;
+/* Both keyboards send a decimal separator: "," on the Arabic layout, "٫" on some phones.
+   Map every separator to "." and stop at a second one, so "12,5" is 12.5 and never 125. */
+function priceDigits(v){
+  var s=String(v), out='';
+  for(var i=0;i<s.length;i++){
+    var c=s.charAt(i), a=AR_D.indexOf(c), f=FA_D.indexOf(c);
+    if(a>=0) out+=String(a);
+    else if(f>=0) out+=String(f);
+    else if(c>='0'&&c<='9') out+=c;
+    else if(c==='.'||c===','||c==='\u066B'||c==='\u060C') out+='.';
   }
-  return s.slice(0,6);
+  return out;
+}
+function sanitizePrice(v){
+  var s=priceDigits(v), i=s.indexOf('.');
+  if(i<0) return s.slice(0,6);
+  return s.slice(0,i).slice(0,6)+'.'+s.slice(i+1).split('.')[0].slice(0,2);
 }
 function normSearch(s){
   return String(s).replace(/[\u0623\u0625\u0622\u0627]/g,'\u0627')
@@ -534,7 +553,8 @@ function carried(id){
 function newDraft(){
   var lines={};
   state.items.forEach(function(it){ lines[it.id]={open:carried(it.id), added:0, close:''}; });
-  return {date:todayISO(), type:'', lines:lines, step:'open', startedAt:new Date().toISOString(), typed:{open:{},add:{},close:{}}};
+  var now=new Date().toISOString();
+  return {date:todayISO(), type:'', lines:lines, step:'open', startedAt:now, updatedAt:now, addedAt:'', typed:{open:{},add:{},close:{}}};
 }
 function ensureDraft(){
   if(!state.draft) state.draft=newDraft();
@@ -546,6 +566,7 @@ function ensureDraft(){
   if(!state.draft.typed.add) state.draft.typed.add={};
   if(!state.draft.typed.close) state.draft.typed.close={};
   if(!state.draft.step) state.draft.step='open';
+  if(!state.draft.updatedAt) state.draft.updatedAt=state.draft.startedAt||'';
   return state.draft;
 }
 function draftHasData(){
@@ -627,6 +648,7 @@ function renderHome(){
       +'<div class="kick">وردية مفتوحة</div>'
       +'<div class="h2">'+fmtDate(d.date)+(d.startedAt?' · بداية '+fmtTime(d.startedAt):'')+'</div>'
       +'<button class="btn big" id="resumeBtn">كمّل الوردية</button>'
+      +'<button class="btn ghost small wide" id="repDraftBtn">تقرير الوردية المفتوحة</button>'
       +'<button class="btn ghost small wide" id="restartBtn">ابدأ وردية جديدة</button>'
       +'</div>';
   } else {
@@ -654,6 +676,7 @@ function renderHome(){
   $('homeBody').innerHTML=h;
   if($('startBtn')) $('startBtn').addEventListener('click',function(){ go('open'); });
   if($('resumeBtn')) $('resumeBtn').addEventListener('click',function(){ go(d.step||'open'); });
+  if($('repDraftBtn')) $('repDraftBtn').addEventListener('click',function(){ go('report','draft'); });
   if($('restartBtn')) $('restartBtn').addEventListener('click',function(){
     if(!confirm('تبدأ وردية جديدة وتلغي الجرد اللي فاتح؟')) return;
     state.draft=newDraft(); save(); go('open');
@@ -662,6 +685,15 @@ function renderHome(){
 }
 
 /* ---------- render: counting steps ---------- */
+/* What the field shows. 0 stays 0 once it was counted; an untouched row stays empty. */
+function rowValue(kind,l,id){
+  var d=state.draft, k=kind==='add'?'add':kind;
+  var touched=!!(d&&d.typed&&d.typed[k]&&d.typed[k][id]);
+  if(kind==='close') return counted(l) ? String(num(l.close)) : '';
+  var raw = kind==='add' ? l.added : l.open;
+  if(touched) return String(num(raw));
+  return num(raw)>0 ? String(raw) : '';
+}
 function rowsHTML(kind,q){
   var nq=normSearch(q), out='';
   var label = kind==='add' ? 'الإضافة' : (kind==='close' ? 'آخر الوردية' : 'العدد');
@@ -671,12 +703,13 @@ function rowsHTML(kind,q){
     if(nq && normSearch(it.name).indexOf(nq)===-1) return;
     var l=lineOf(it.id);
     var key = kind==='add' ? 'added' : kind;
-    var raw = kind==='close' ? l.close : l[key];
-    var v = (raw===''||raw===null||raw===undefined||num(raw)===0) ? '' : String(raw);
+    var v=rowValue(kind,l,it.id);
+    /* A counted zero is a real answer, so the row's filled state comes from the counted flag. */
+    var filledRow = kind==='close' ? counted(l) : (v!=='');
     var ref = kind==='close' ? '<span class="ref">الحالي '+fmtNum(num(l.open)+num(l.added))+'</span>' : '';
     out+='<div class="srow" data-id="'+it.id+'">'
       +'<div class="nm">'+esc(it.name)+ref+'</div>'
-      +'<input class="cq'+(v!==''?' filled':'')+'" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-k="'+key+'" value="'+esc(v)+'" aria-label="'+esc(it.name)+' · '+label+'">'
+      +'<input class="cq'+(filledRow?' filled':'')+'" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-k="'+key+'" value="'+esc(v)+'" aria-label="'+esc(it.name)+' · '+label+'">'
       +'</div>';
   });
   return out || '<div class="empty">مفيش صنف بالاسم ده.</div>';
@@ -873,6 +906,7 @@ function renderShift(){
   var meta=shiftMeta(sh);
   var h='<div class="ledger-meta"><div class="h2">'+fmtDate(sh.date)+(sh.type?' · '+esc(sh.type):'')+'</div>'
     +(meta?'<div class="cardmeta">'+meta+'</div>':'')+'</div>';
+  h+='<button type="button" class="btn small wide" id="repBtn">تقرير الوردية</button>';
   h+='<button type="button" class="btn ghost small wide ledger-share" id="shareSheetBtn">شارك ورقة الوردية</button>';
   h+=ledgerHTML(ledgerData(sh.lines,sh.noPrices));
   h+='<div class="row" style="gap:10px;margin:14px 0">'
@@ -883,6 +917,7 @@ function renderShift(){
   box.innerHTML=h;
   $('shareBtn').addEventListener('click',function(){ shareShift(sh); });
   $('shareSheetBtn').addEventListener('click',function(){ shareShift(sh,true); });
+  $('repBtn').addEventListener('click',function(){ go('report',sh.id); });
   $('delBtn').addEventListener('click',function(){
     if(!confirm('تمسح وردية '+fmtDate(sh.date)+' ('+sh.type+')؟ مش هينرجع تاني.')) return;
     var wasNewest=state.shifts.length && state.shifts[0].id===sh.id;
@@ -1078,15 +1113,27 @@ function ledgerCanvas(sh){
 function shareShift(sh,sheet){
   var c;
   try{ c=sheet?ledgerCanvas(sh):reportCanvas(sh); }catch(e){ toast('مش قادر أعمل الصورة'); return; }
-  var blob=null;
-  try{ blob=canvasBlob(c); }catch(e){ blob=null; }
   var title=sheet?'ورقة الوردية':'تقرير الوردية';
   var name=(sheet?'ورقة-وردية-':'وردية-')+sh.date+'.png';
+  shareCanvas(c, title, name);
+}
+function shareReport(){
+  var r=reportShift();
+  if(!r){ toast('مش قادر أعمل الصورة'); return; }
+  var c;
+  try{ c=reportSheetCanvas(r.sh,r.open); }catch(e){ toast('مش قادر أعمل الصورة'); return; }
+  var title=(r.open?'ورقة الوردية · لسه مفتوحة':'ورقة الوردية')+' · '+fmtDate(r.sh.date);
+  var name=(r.open?'ورقة-وردية-مفتوحة-':'ورقة-وردية-')+r.sh.date+'.png';
+  shareCanvas(c, title, name);
+}
+function shareCanvas(c,title,name){
+  var blob=null;
+  try{ blob=canvasBlob(c); }catch(e){ blob=null; }
   var file=null;
   if(blob){ try{ file=new File([blob], name, {type:'image/png'}); }catch(e){ file=null; } }
   if(file && navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
     var p=null;
-    try{ p=navigator.share({files:[file], title:title, text:title+' · '+fmtDate(sh.date)}); }
+    try{ p=navigator.share({files:[file], title:title, text:title}); }
     catch(e){ p=null; }
     if(p===undefined) return;
     if(p && typeof p.catch==='function'){
@@ -1100,6 +1147,192 @@ function shareShift(sh,sheet){
   }
   if(blob){ downloadBlob(blob,name); toast('اتنزلت الصورة، ابعتها على واتساب من الصور.'); return; }
   toast('مش قادر أعمل الصورة');
+}
+
+/* ---------- shift report: closed and open ---------- */
+/* The open shift seen as a saved shift would look, so both reports share one renderer. */
+function draftShift(){
+  var d=ensureDraft();
+  var lines=state.items.map(function(it){
+    var l=lineOf(it.id), c=counted(l);
+    var sold=c ? num(l.open)+num(l.added)-num(l.close) : 0;
+    return {itemId:it.id, name:it.name, open:num(l.open), added:num(l.added),
+      close:c?num(l.close):null, sold:sold, filled:c, sell:num(it.sell),
+      money:c?sold*num(it.sell):0};
+  });
+  var t={qty:0, money:0, counted:0};
+  lines.forEach(function(l){ if(l.filled){ t.qty+=l.sold; t.money+=l.money; t.counted++; } });
+  return {id:'draft', date:d.date, type:d.type||'', startedAt:d.startedAt||'', finishedAt:'', savedAt:'',
+    lines:lines, totals:t, noPrices:false, updatedAt:d.updatedAt||d.startedAt||'', addedAt:d.addedAt||''};
+}
+function reportShift(){
+  if(arg==='draft') return {sh:draftShift(), open:true};
+  for(var i=0;i<state.shifts.length;i++){ if(state.shifts[i].id===arg) return {sh:state.shifts[i], open:false}; }
+  return null;
+}
+function reportAdded(sh){
+  var rows=[];
+  sh.lines.forEach(function(l){ if(num(l.added)>0) rows.push({name:l.name, added:num(l.added)}); });
+  return rows;
+}
+function repSums(sh){
+  var s={open:0, added:0, close:0, closeAll:sh.lines.length>0};
+  sh.lines.forEach(function(l){
+    s.open+=num(l.open); s.added+=num(l.added);
+    if(l.filled && l.close!==null) s.close+=num(l.close); else s.closeAll=false;
+  });
+  return s;
+}
+function reportStats(sh,isOpen){
+  var sums=repSums(sh), parts=[fmtNum(sh.totals.qty)+' علبة اتباع'];
+  if(sums.added>0) parts.push(fmtNum(sums.added)+' من المخزن');
+  parts.push(fmtNum(sh.totals.counted)+' من '+fmtNum(sh.lines.length)+' صنف');
+  if(isOpen && fmtTime(sh.addedAt)) parts.push('آخر إضافة '+fmtTime(sh.addedAt));
+  if(!isOpen && fmtTime(sh.finishedAt||sh.savedAt)) parts.push('قفلت '+fmtTime(sh.finishedAt||sh.savedAt));
+  return parts.join(' · ');
+}
+function reportAddCard(sh,isOpen){
+  var rows=reportAdded(sh);
+  if(!rows.length) return '';
+  var total=0;
+  rows.forEach(function(r){ total+=r.added; });
+  var h='<div class="rep-add"><div class="hd"><b>من المخزن للمحل</b>'
+    +(isOpen&&fmtTime(sh.addedAt)?'<span class="chip">'+fmtTime(sh.addedAt)+'</span>':'')
+    +'</div>';
+  rows.forEach(function(r){
+    h+='<div class="rep-arow"><div class="nm">'+esc(r.name)+'<span>قرص = '+fmtNum(r.added)+' علبة</span></div>'
+      +'<div class="pl">+'+fmtNum(r.added)+'</div></div>';
+  });
+  h+='<div class="rep-foot">'+fmtNum(rows.length)+(rows.length===1?' قرص':' قرايب')+' = '+fmtNum(total)+' علبة دخلوا في خانة الإضافة.</div>';
+  return h+'</div>';
+}
+function renderReport(){
+  var r=reportShift(), box=$('reportBody');
+  if(!r){ box.innerHTML='<div class="empty">الوردية مش موجودة.</div>'; setSub(''); return; }
+  var sh=r.sh, isOpen=r.open;
+  setSub(fmtDate(sh.date)+(sh.type?' · '+sh.type:'')+(sh.startedAt?' · بداية '+fmtTime(sh.startedAt):''));
+  var h='<div class="rep-strip">'
+    +(isOpen ? 'لسه مفتوحة · آخر تحديث '+fmtTime(sh.updatedAt||sh.startedAt)
+             : 'مقفولة · قفلت '+fmtTime(sh.finishedAt||sh.savedAt))
+    +'</div>';
+  h+='<div class="card"><div class="row" style="align-items:flex-start">'
+    +'<div class="kick" style="flex:1">إجمالي البيع · '+(isOpen?'الوردية الشغالة':'الوردية المقفولة')+'</div>'
+    +'<span class="chip">'+(isOpen?'شغالة':'مقفولة')+'</span></div>'
+    +'<div class="total"><span class="tnum">'+fmtNum(sh.totals.money)+'</span><span class="tcur">ج.م</span></div>'
+    +'<div class="cardmeta">'+reportStats(sh,isOpen)+'</div></div>';
+  h+=reportAddCard(sh,isOpen);
+  h+='<div class="kick" style="margin:2px 2px 8px">تفاصيل الأصناف</div>';
+  h+=ledgerHTML(ledgerData(sh.lines,sh.noPrices));
+  h+='<div class="note tight" style="text-align:center;margin-top:10px">'
+    +(isOpen?'الصورة دي لحظة الإرسال، مش تسليم وردية.':'الوردية مقفولة ومحفوظة في «الورديات».')+'</div>';
+  box.innerHTML=h;
+  setBar([{id:'barShareRep', label:'شارك التقرير', on:shareReport}]);
+}
+/* The report as one image: same sheet as the mockup, with an open/closed strip on top. */
+function reportSheetCanvas(sh,isOpen){
+  var W=1080, inset=38, width=W-inset*2, right=W-inset-17;
+  var F='"Noto Kufi Arabic","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif';
+  var ink='#132522', green='#0d7066', soft='#eaf4f1', muted='#51645f', hair='#dce8e4';
+  var adds=reportAdded(sh), sums=repSums(sh), rows=sh.lines, rowH=58;
+  var addH=adds.length ? 74+adds.length*62+52 : 0;
+  var H=193+76+26+150+(addH?addH+26:0)+72+(rows.length+1)*rowH+128;
+  var c=document.createElement('canvas'); c.width=W; c.height=H;
+  var g=c.getContext('2d');
+  g.textBaseline='middle';
+  function rect(color,x,y,w,h){ g.fillStyle=color; g.fillRect(x,y,w,h); }
+  function text(v,x,y,weight,size,color,align,dir,max){
+    g.font=weight+' '+size+'px '+F; g.fillStyle=color; g.textAlign=align||'right'; g.direction=dir||'rtl';
+    if(max) g.fillText(v,x,y,max); else g.fillText(v,x,y);
+  }
+  function card(x,y,w,h){
+    g.beginPath();
+    if(g.roundRect) g.roundRect(x,y,w,h,20); else g.rect(x,y,w,h);
+    g.fillStyle='#ffffff'; g.fill(); g.strokeStyle=hair; g.lineWidth=2; g.stroke();
+  }
+  function pill(label,x,y,w,h,bg,color,size){
+    g.beginPath();
+    if(g.roundRect) g.roundRect(x,y,w,h,h/2); else g.rect(x,y,w,h);
+    g.fillStyle=bg; g.fill();
+    text(label,x+w/2,y+h/2,800,size,color,'center','rtl',w-14);
+  }
+  rect('#ffffff',0,0,W,H);
+  rect('#123d3a',0,0,W,193);
+  text('ورقة الوردية',right,60,800,52,'#ffffff');
+  var when='ماركت الأخبار · '+fmtDate(sh.date)+(sh.type?' · '+sh.type:'');
+  if(sh.startedAt) when+=' · بداية '+fmtTime(sh.startedAt);
+  text(when,right,120,600,27,'#d0e7e2','right','rtl',width-30);
+  rect(soft,0,193,W,76);
+  rect(hair,0,193,W,2); rect(hair,0,267,W,2);
+  var strip=isOpen ? ('لسه مفتوحة · آخر تحديث '+fmtTime(sh.updatedAt||sh.startedAt))
+                   : ('مقفولة · قفلت '+fmtTime(sh.finishedAt||sh.savedAt));
+  text(strip,W/2,231,800,29,green,'center','rtl');
+  var y=291, statW=width/5;
+  var stats=[
+    ['رصيد أول الوردية', fmtNum(sums.open)],
+    ['إضافة من المخزن', sums.added>0?('+'+fmtNum(sums.added)):'—'],
+    ['باقي', sh.totals.counted?fmtNum(sums.close):'—'],
+    ['اتباع', sh.totals.counted?fmtNum(sh.totals.qty):'—'],
+    ['الفلوس (ج.م)', sh.totals.counted?fmtNum(sh.totals.money):'—']
+  ];
+  stats.forEach(function(s,i){
+    var cx=W-inset-statW*i-statW/2;
+    text(s[0],cx,y+16,700,22,muted,'center','rtl',statW-10);
+    text(s[1],cx,y+62,800,38,(i===3||i===4)?green:ink,'center','ltr',statW-10);
+    if(i<4){
+      g.strokeStyle=hair; g.lineWidth=2; g.beginPath();
+      g.moveTo(W-inset-statW*(i+1),y-4); g.lineTo(W-inset-statW*(i+1),y+84); g.stroke();
+    }
+  });
+  var cur=y+110;
+  if(addH){
+    var cy=cur+8;
+    card(inset,cy,width,addH);
+    text('من المخزن للمحل',right,cy+34,800,30,ink);
+    if(isOpen && fmtTime(sh.addedAt)) pill(fmtTime(sh.addedAt),inset+16,cy+16,128,36,soft,green,24);
+    adds.forEach(function(a,i){
+      var ry=cy+74+i*62+31;
+      if(i>0){ g.strokeStyle=hair; g.lineWidth=1; g.beginPath(); g.moveTo(inset+16,ry-31); g.lineTo(W-inset-16,ry-31); g.stroke(); }
+      text(a.name,right,ry-9,800,28,ink,'right','rtl',420);
+      text('قرص = '+fmtNum(a.added)+' علبة',right,ry+18,600,23,muted,'right','rtl',420);
+      text('+'+fmtNum(a.added),inset+40,ry,800,30,green,'left','ltr',120);
+    });
+    text(fmtNum(adds.length)+(adds.length===1?' قرص':' قرايب')+' = '+fmtNum(sums.added)+' علبة دخلوا في خانة الإضافة.',
+      W/2,cy+addH-26,600,23,muted,'center','rtl',width-60);
+    cur=cy+addH+26;
+  }
+  cur+=10;
+  text('تفاصيل الأصناف',right,cur+22,800,32,ink);
+  pill('الكميات بالعلب',inset+16,cur+2,196,40,soft,muted,23);
+  cur+=56;
+  var cols=[630,498,366,234,102];
+  var heads=['رصيد','إضافة','باقي','اتباع','الفلوس (ج.م)'];
+  rect(soft,inset,cur,width,54);
+  text('الصنف',right,cur+27,800,25,ink);
+  heads.forEach(function(t,i){ text(t,cols[i],cur+27,800,23,ink,'center','rtl',126); });
+  cur+=54;
+  rows.forEach(function(l,i){
+    var ry=cur+rowH/2;
+    if(i%2===1) rect('#f7faf9',inset,cur,width,rowH);
+    text(l.name,right,ry,700,26,ink,'right','rtl',340);
+    text(fmtNum(l.open),cols[0],ry,700,26,ink,'center','ltr',126);
+    text(num(l.added)>0?('+'+fmtNum(l.added)):'—',cols[1],ry,700,26,num(l.added)>0?green:muted,'center','ltr',126);
+    text(l.filled?fmtNum(l.close):'—',cols[2],ry,700,26,l.filled?ink:muted,'center','ltr',126);
+    text(l.filled?fmtNum(l.sold):'—',cols[3],ry,700,26,l.filled?ink:muted,'center','ltr',126);
+    text(l.filled?fmtNum(l.money):'—',cols[4],ry,800,26,l.filled?green:muted,'center','ltr',126);
+    g.strokeStyle=hair; g.lineWidth=1; g.beginPath(); g.moveTo(inset,cur+rowH); g.lineTo(W-inset,cur+rowH); g.stroke();
+    cur+=rowH;
+  });
+  rect(soft,inset,cur,width,rowH);
+  text('الإجمالي',right,cur+rowH/2,800,27,ink);
+  text(fmtNum(sums.open),cols[0],cur+rowH/2,800,26,ink,'center','ltr',126);
+  text(sums.added>0?('+'+fmtNum(sums.added)):'—',cols[1],cur+rowH/2,800,26,sums.added>0?green:muted,'center','ltr',126);
+  text(sums.closeAll?fmtNum(sums.close):'—',cols[2],cur+rowH/2,800,26,sums.closeAll?ink:muted,'center','ltr',126);
+  text(fmtNum(sh.totals.qty),cols[3],cur+rowH/2,800,26,ink,'center','ltr',126);
+  text(fmtNum(sh.totals.money),cols[4],cur+rowH/2,800,27,green,'center','ltr',126);
+  cur+=rowH;
+  text(isOpen?'الكميات بالعلب · الصورة دي لحظة الإرسال، مش تسليم وردية.':'الكميات بالعلب',
+    W/2,cur+52,600,24,'#7c8f8a','center','rtl',width-40);
+  return c;
 }
 
 /* ---------- files: download + share ---------- */
@@ -1204,7 +1437,7 @@ function backupCardHTML(){
     +'</div></details>';
 }
 /* ---------- nav ---------- */
-var SCREENS=['home','open','add','close','result','shifts','shift','items'];
+var SCREENS=['home','open','add','close','result','shifts','shift','report','items'];
 var TITLES={
   home:['جرد الوردية','جرد السجائر والفلوس'],
   open:['بدء وردية','كل الأصناف في صفحة واحدة'],
@@ -1213,9 +1446,10 @@ var TITLES={
   result:['النتيجة','إجمالي الوردية'],
   shifts:['الورديات','المحفوظة'],
   shift:['ورقة الوردية','رصيد أول الوردية والإضافة والبيع'],
+  report:['تقرير الوردية',''],
   items:['الأصناف','الأسعار والتعديل']
 };
-var BACK={open:'home', add:'open', close:'add', result:'close', shift:'shifts', items:'home', shifts:'home'};
+var BACK={open:'home', add:'open', close:'add', result:'close', shift:'shifts', report:'home', items:'home', shifts:'home'};
 function setSub(t){ $('subtitle').textContent=t; }
 function setBar(btns){
   var bar=$('bar');
@@ -1228,7 +1462,7 @@ function setBar(btns){
 }
 function go(name,a){
   if(a!==undefined) arg=a;
-  if(name!=='home' && name!=='items' && name!=='shifts' && name!=='shift' && state.draft){ state.draft.step=name; saveSoon(); }
+  if(name!=='home' && name!=='items' && name!=='shifts' && name!=='shift' && name!=='report' && state.draft){ state.draft.step=name; saveSoon(); }
   screen=name;
   SCREENS.forEach(function(s){ var el=$('s-'+s); if(el) el.hidden=(s!==name); });
   var t=TITLES[name]||TITLES.home;
@@ -1259,6 +1493,7 @@ function go(name,a){
   if(name==='home'){ renderHome(); setBar(null); }
   if(name==='shifts'){ renderShifts(); setBar(null); }
   if(name==='shift'){ renderShift(); setBar(null); }
+  if(name==='report'){ renderReport(); }
   if(name==='items'){ renderItems(); setBar(null); }
   document.body.style.paddingBottom = $('bar').hidden ? 'calc(96px + env(safe-area-inset-bottom))' : 'calc(160px + env(safe-area-inset-bottom))';
   window.scrollTo(0,0);
@@ -1289,6 +1524,8 @@ document.addEventListener('input',function(e){
   var countKind=k==='added'?'add':k==='close'?'close':'open';
   if(v==='') delete d.typed[countKind][id];
   else d.typed[countKind][id]=true;
+  d.updatedAt=new Date().toISOString();
+  if(countKind==='add' && v!=='') d.addedAt=d.updatedAt;
   inp.classList.toggle('filled', v!=='');
   saveSoon();
   if(screen==='open'||screen==='add'||screen==='close') setSub(subFor(screen));
@@ -1372,6 +1609,7 @@ function addItem(){
 $('backBtn').addEventListener('click',function(){
   var to=BACK[screen]||'home';
   if(screen==='open'||screen==='add'||screen==='close') backFromCount(screen,to);
+  else if(screen==='report') go(arg==='draft'?'home':'shift');
   else go(to);
 });
 Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'),function(b){
