@@ -611,7 +611,7 @@ function draftCountedCount(){
 }
 function startDraft(){
   var d=ensureDraft();
-  if(!d.started){ d.started=true; d.startedAt=d.startedAt||new Date().toISOString(); }
+  d.started=true; d.startedAt=new Date().toISOString();
   save();
   go('open');
 }
