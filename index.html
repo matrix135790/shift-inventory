@@ -710,7 +710,7 @@ function renderHome(){
   if($('repDraftBtn')) $('repDraftBtn').addEventListener('click',function(){ go('report','draft'); });
   if($('restartBtn')) $('restartBtn').addEventListener('click',function(){
     if(!confirm('تبدأ وردية جديدة وتلغي الجرد اللي فاتح؟')) return;
-    state.draft=newDraft(); save(); go('open');
+    state.draft=newDraft(); state.draft.started=true; save(); go('open');
   });
   if($('goItemsBtn')) $('goItemsBtn').addEventListener('click',function(){ go('items'); });
 }
