@@ -291,10 +291,10 @@ html[data-theme="dark"] .dlg{box-shadow:0 20px 50px rgba(0,0,0,.55)}
 .dlg .dbtns{display:flex; gap:10px; margin-top:16px}
 .dlg .dbtns .btn{flex:1; min-height:52px; padding:8px 10px}
 .dlg .dbtns .btn:focus-visible{outline-color:var(--ink)}
-/* The fill can sit on the safe answer instead of the confirming one. The outlined one then needs an
-   edge you can actually see, and the two roles stay independent: .dok says which answer it is,
-   .ghost says whether it carries the fill. */
-.dlg.flip .dbtns .btn.ghost{border-color:var(--dlg-edge)}
+/* An outlined button in a dialog needs an edge you can actually see, whichever answer it is: the
+   hairline it used to take is 1.2:1 on the card. The role stays independent of the fill: .dno/.dok
+   say which answer a button is, .ghost says whether it carries the fill. */
+.dlg .dbtns .btn.ghost{border-color:var(--dlg-edge)}
 .dlg.danger .dok:not(.ghost){background:var(--neg); color:var(--card); box-shadow:0 3px 9px rgba(173,53,45,.2)}
 .dlg.danger .dok.ghost{color:var(--neg); border-color:var(--neg)}
 html.dlg-open{overflow:hidden}
