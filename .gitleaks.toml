@@ -1,0 +1,17 @@
+# gitleaks: the default rules, minus one known false positive.
+#
+# The app keeps its data in localStorage under names like `shiftInventory.v2`. A line such as
+# `var KEY='shiftInventory.v2'` reads to the generic-api-key rule as an assignment of a key to a
+# variable named KEY, and it is not one — it is the storage key the app has always used.
+#
+# The allowlist is anchored to those exact strings and to nothing else, so any other value
+# assigned to KEY, or any real credential anywhere, is still reported.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "localStorage key names the app stores its own data under, not secrets"
+regexTarget = "secret"
+regexes = [
+  '''^shiftInventory\.v[12](\.bak)?$''',
+]

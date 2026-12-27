@@ -5,7 +5,8 @@
   "description": "جرد الوردية — تطبيق جرد السجائر لكل وردية",
   "scripts": {
     "start": "node serve.js",
-    "test": "playwright test"
+    "test": "playwright test",
+    "secrets": "gitleaks detect --source . --config .gitleaks.toml --redact --verbose"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1"

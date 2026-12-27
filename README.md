@@ -23,3 +23,18 @@ npm test
 `tests/` with Playwright. It uses the Chrome already installed on the machine (`channel: 'chrome'`
 in `playwright.config.js`), so nothing downloads a browser bundle. `npm start` serves the app on
 http://127.0.0.1:4173 if you want to look at it yourself.
+
+## Secrets
+
+The whole git history is scanned for committed secrets with [gitleaks](https://github.com/gitleaks/gitleaks),
+using the rules in `.gitleaks.toml`: the default rule set, with one allowlist entry for the app's own
+localStorage key names (`shiftInventory.v1`, `shiftInventory.v2`, `shiftInventory.v2.bak`). Those read
+as a key being assigned to a variable called `KEY`; they are not secrets, and nothing else is exempt.
+
+```
+npm run secrets
+```
+
+It needs `gitleaks` on the path (8.30.1 is what it was last run with) and exits non-zero if it finds
+anything. `npm test` does not run it. The same scan runs on every push and pull request, in
+`.github/workflows/secrets.yml`.
