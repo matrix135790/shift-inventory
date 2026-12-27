@@ -1121,7 +1121,7 @@ function itemIndex(id){
 
 /* ---------- save shift ---------- */
 function saveShift(){
-  var d=ensureDraft();
+  ensureDraft();
   var missing=[], neg=[], noPrice=[], countedN=0;
   state.items.forEach(function(it){
     var l=lineOf(it.id);
@@ -1142,6 +1142,9 @@ function saveShift(){
   if(neg.length) issues.push('• المباع بالسالب في '+fmtNum(neg.length)+' صنف: '+list3(neg)+' (آخر الوردية أكبر من أول الوردية + الإضافة)');
   if(noPrice.length) issues.push('• '+fmtNum(noPrice.length)+' صنف اتباع من غير سعر بيع: '+list3(noPrice)+' (فلوسهم هتتحسب صفر)');
   function commit(){
+    /* Read the draft again: the question can sit open while another tab writes or the date rolls over. */
+    var d=ensureDraft();
+    if(!draftCountedCount()){ toast('لسه مفيش صنف متجرد'); return; }
     var lines=state.items.map(function(it){
       var l=lineOf(it.id), c=counted(l);
       var sold=c ? num(l.open)+num(l.added)-num(l.close) : 0;
@@ -1799,7 +1802,7 @@ function hSync(name,a){
 function hInit(){
   var st=null;
   try{ st=history.state; }catch(e){}
-  var back=(st && st.app===HAPP && typeof st.d==='number' && st.d>0) ? st.d : 0;
+  var back=(st && (st.app===HAPP || st.app===HAPP+'.dialog') && typeof st.d==='number' && st.d>0) ? st.d : 0;
   hStack=['home']; hDepth=0;
   if(back>0){
     /* Reloaded on a deeper screen: return to the entry the app opened on, so back on الرئيسية still leaves. */
@@ -1893,15 +1896,36 @@ function toast(msg){
    One dialog for every question and every notice: the app's own card, in both themes, instead of the
    browser's confirm/alert. While it is open it owns one extra history entry, so the phone's back button
    closes it and goes no further; that entry is dropped again the moment the dialog closes. */
-var dlgOpen=false, dlgCb=null, dlgGuard=false, dlgPopping=false, dlgDeferred=null, dlgQueue=null, dlgReturn=null;
+var dlgOpen=false, dlgCb=null, dlgGuard=false, dlgPopping=false, dlgDeferred=null, dlgReturn=null;
+var dlgQueue=[], dlgAfter=[], dlgPopTimer=null;
+/* The page behind the dialog leaves the accessibility tree while it is open, not just the tab order. */
+function dlgBackground(){
+  return [document.querySelector('header.hdr'), document.querySelector('main'), $('bar'), $('tabs')];
+}
+function dlgSetBackground(on){
+  dlgBackground().forEach(function(el){
+    if(!el) return;
+    if(on){ el.setAttribute('inert',''); el.setAttribute('aria-hidden','true'); }
+    else { el.removeAttribute('inert'); el.removeAttribute('aria-hidden'); }
+  });
+}
+/* Work that would change the state under an open dialog waits until the dialog closes. */
+function dlgDefer(fn){
+  if(dlgOpen){ dlgAfter.push(fn); return; }
+  fn();
+}
 function dlgShow(cfg){
-  if(dlgPopping){ dlgQueue=cfg; return; }
+  if(dlgPopping){ dlgQueue.push(cfg); return; }
+  /* A live dialog is never replaced silently: whatever it was waiting for is settled first. */
+  var guard=0;
+  while(dlgOpen && dlgCb && guard++<5){ var prev=dlgCb; dlgCb=null; try{ prev(false); }catch(e){} }
   if(!dlgOpen){
     dlgOpen=true;
     dlgReturn=document.activeElement;
     $('dlgBack').hidden=false;
     document.documentElement.classList.add('dlg-open');
-    try{ history.pushState({app:HAPP+'.dialog', sid:HSID},''); dlgGuard=true; }
+    /* The entry carries the depth it sits above, so a reload with the dialog open can step back to it. */
+    try{ history.pushState({app:HAPP+'.dialog', sid:HSID, d:hDepth+1},''); dlgGuard=true; }
     catch(e){ dlgGuard=false; }
   }
   dlgCb=cfg.done||null;
@@ -1913,6 +1937,7 @@ function dlgShow(cfg){
   $('dlgNo').textContent=cfg.no||'إلغاء';
   $('dlgOk').textContent=cfg.ok||((kind==='alert')?'تمام':'موافق');
   dlgFocus();
+  dlgSetBackground(true);
 }
 /* A question: the two answers map to the old confirm's true and false. */
 function dlgConfirm(msg, done, opts){
@@ -1935,8 +1960,13 @@ function dlgHide(){
   dlgOpen=false; dlgCb=null;
   $('dlgBack').hidden=true;
   document.documentElement.classList.remove('dlg-open');
+  dlgSetBackground(false);
   var r=dlgReturn; dlgReturn=null;
   if(r && r.focus && document.contains(r)){ try{ r.focus(); }catch(e){} }
+  if(dlgAfter.length){
+    var q=dlgAfter; dlgAfter=[];
+    for(var i=0;i<q.length;i++){ try{ q[i](); }catch(e){} }
+  }
 }
 /* Answering: drop the dialog's history entry first, then run the answer where it belongs. */
 function dlgFinish(res){
@@ -1946,11 +1976,28 @@ function dlgFinish(res){
   if(dlgGuard){
     dlgGuard=false; dlgPopping=true;
     dlgDeferred=function(){ if(cb) cb(res); };
+    /* A popstate that never arrives must not wedge the dialog: the same 800ms fallback the boot reset uses. */
+    clearTimeout(dlgPopTimer);
+    dlgPopTimer=setTimeout(dlgPopSettled,800);
     try{ history.back(); }
-    catch(e){ dlgPopping=false; var f=dlgDeferred; dlgDeferred=null; if(f) f(); }
+    catch(e){ dlgPopSettled(); }
     return;
   }
   if(cb) cb(res);
+  dlgDrainQueue();
+}
+/* The dialog's history entry is gone: run the answer, then anything that queued up behind it. */
+function dlgPopSettled(){
+  if(!dlgPopping) return;
+  dlgPopping=false;
+  clearTimeout(dlgPopTimer); dlgPopTimer=null;
+  var df=dlgDeferred; dlgDeferred=null;
+  try{ if(df) df(); }
+  finally{ dlgDrainQueue(); }
+}
+/* Queued dialogs open in the order they were asked for, and never over a live one. */
+function dlgDrainQueue(){
+  while(dlgQueue.length && !dlgOpen && !dlgPopping){ dlgShow(dlgQueue.shift()); }
 }
 $('dlgNo').addEventListener('click',function(){ dlgFinish(false); });
 $('dlgOk').addEventListener('click',function(){ dlgFinish(true); });
@@ -2124,17 +2171,12 @@ $('backBtn').addEventListener('click',histBack);
 window.addEventListener('popstate',function(ev){
   var st=ev.state;
   /* The dialog is taking its own history entry back off: run the answer now that the entry is gone. */
-  if(dlgPopping){
-    dlgPopping=false;
-    var df=dlgDeferred; dlgDeferred=null;
-    if(df) df();
-    if(dlgQueue){ var q=dlgQueue; dlgQueue=null; dlgShow(q); }
-    return;
-  }
+  if(dlgPopping){ dlgPopSettled(); return; }
   /* Back while the dialog is open closes the dialog and goes no further. */
   if(dlgOpen){
     var dcb=dlgCb; dlgGuard=false; dlgHide();
     if(dcb) dcb(false);
+    dlgDrainQueue();
     return;
   }
   if(hBootReset){ hBootReset=false; hBase(); show('home'); return; }
@@ -2198,14 +2240,18 @@ window.addEventListener('storage',function(e){
   var a=document.activeElement;
   /* Mid-typing the tab keeps its own copy; the other tab's data is merged on the next save instead of dropped. */
   if(a && (a.tagName==='INPUT'||a.tagName==='TEXTAREA')) return;
-  state=load(); lastSync=readKey(KEY); ensureDraft(); go(screen);
+  /* An open question is about the state it was asked on: the other tab's write lands after it is answered. */
+  dlgDefer(function(){ state=load(); lastSync=readKey(KEY); ensureDraft(); go(screen); });
 });
 document.addEventListener('visibilitychange',function(){
   if(document.hidden) return;
   if(!state.draft) return;
-  var before=state.draft.date;
-  refreshDraftDate();
-  if(state.draft.date!==before) go(screen);
+  dlgDefer(function(){
+    if(!state.draft) return;
+    var before=state.draft.date;
+    refreshDraftDate();
+    if(state.draft && state.draft.date!==before) go(screen);
+  });
 });
 
 /* ---------- boot ---------- */
