@@ -446,27 +446,24 @@ function parsePrice(v){
   }
   s=out.replace(/\u066B|\u060C/g,'.');
   if(!s) return '';
-  var hasDot=s.indexOf('.')>=0, hasComma=s.indexOf(',')>=0;
-  if(hasDot && hasComma){
-    s=s.replace(/,/g,'');                      /* both: commas are thousands */
-  } else if(hasComma){
-    var parts=s.split(','), last=parts[parts.length-1];
-    if(parts.length===2 && last.length===3 && parts[0].length<=3){
-      s=parts[0]+last;                         /* 1,250 -> 1250 */
-    } else if(last.length>0 && last.length<=2){
-      s=parts.slice(0,-1).join('')+'.'+last;   /* 12,5 -> 12.5 */
-    } else {
-      s=parts.join('');                        /* 1,234,567 -> 1234567 */
-    }
-  }
-  i=s.indexOf('.');
-  if(i>=0) s=s.slice(0,i+1)+s.slice(i+1).replace(/\./g,'');
-  var p2=s.split('.');
+  /* The last separator decides: three digits after it and nothing but digit groups before it is a
+     thousands separator (1.250 and 1,250 are 1250), anything else is the decimal one (12.5 and 12,5). */
+  var lastSep=Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
+  if(lastSep<0) return trimPrice(s);
+  var head=s.slice(0,lastSep), tail=s.slice(lastSep+1).replace(/[.,]/g,'');
+  if(tail.length===3 && /^[0-9]{1,3}([.,][0-9]{3})*$/.test(head)) return trimPrice(head.replace(/[.,]/g,'')+tail);
+  var intPart=head.replace(/[.,]/g,''), dec=tail.replace(/[^0-9]/g,'');
+  if(!intPart && !dec) return '';
+  return trimPrice((intPart||'0')+(dec?'.'+dec:''));
+}
+/* Six digits before the point and two after, the widest price the field takes. */
+function trimPrice(s){
+  var p2=String(s).split('.');
   p2[0]=p2[0].slice(0,6);
   if(p2.length>1) p2[1]=p2[1].slice(0,2);
-  s=p2.join('.');
-  if(s===''||s==='.') return '';
-  return s;
+  var out=p2.join('.');
+  if(out===''||out==='.') return '';
+  return out;
 }
 function sanitizePrice(v){ return parsePrice(v); }
 function normSearch(s){
@@ -522,7 +519,8 @@ function normalize(s){
     return {id:it.id||('i'+(i+1)), name:nm||('صنف '+(i+1)),
       sell:num(it.sell), hidden:!!it.hidden};
   });
-  if(!s.items.length) s.items=defaultItems();
+  /* Only a payload that never had an items list gets the defaults: an empty list is his choice. */
+  if(!Array.isArray(s.items)) s.items=defaultItems();
   s.shifts=(s.shifts||[]).filter(function(sh){ return sh && sh.date; }).map(function(sh){
     var lines=(sh.lines||[]).map(function(l){
       var line={itemId:l.itemId, name:l.name, open:num(l.open), added:num(l.added),
@@ -537,6 +535,8 @@ function normalize(s){
       lines:lines, totals:totals, noPrices:!!sh.noPrices};
   });
   s.draft=s.draft||null;
+  /* Older versions saved this marker inside the payload, which made the restore toast repeat forever. */
+  if('_fromBackup' in s) delete s._fromBackup;
   return s;
 }
 function load(){
@@ -546,7 +546,7 @@ function load(){
   if(raw && !s) stash(raw);
   if(!s){ s=migrateOld(); }
   if(!s) s={items:defaultItems(), shifts:[], draft:null};
-  if(fromBak) s._fromBackup=true;
+  if(fromBak) s.__recovered=true;
   return normalize(s);
 }
 /* What this tab last saw in KEY, so a write from another tab is noticed instead of overwritten. */
@@ -586,10 +586,26 @@ function save(){
   }
   var ok=writeKey(KEY,str);
   if(ok && readKey(KEY)!==str) ok=false;
-  /* The backup copy is the last save that really landed, so it is only written once the main key worked. */
-  if(ok){ lastSync=str; writeKey(BKEY,str); }
-  var b=$('storeErr'); if(b) b.hidden=ok;
+  /* The backup copy is the last save that really landed, so it is only written once the main key worked.
+     Its own failure is reported too: a backup that quietly stops updating is worse than none. */
+  var bakOk=true;
+  if(ok){ lastSync=str; bakOk=writeKey(BKEY,str); if(bakOk && readKey(BKEY)!==str) bakOk=false; }
+  showStoreState(ok,bakOk);
   return ok;
+}
+function showStoreState(ok,bakOk){
+  var b=$('storeErr'); if(!b) return;
+  if(!ok){
+    b.textContent='مش قادر أحفظ على الموبايل. اقفل التطبيقات التانية اللي فاتحة وجرّب تاني.';
+    b.hidden=false;
+    return;
+  }
+  if(!bakOk){
+    b.textContent='الوردية اتحفظت، بس النسخة الاحتياطية مش بتتحفظ (مساحة التليفون قربت تخلص). امسح صور أو تطبيقات مش محتاجها.';
+    b.hidden=false;
+    return;
+  }
+  b.hidden=true;
 }
 function saveSoon(){
   clearTimeout(saveTimer);
@@ -694,10 +710,6 @@ function clearCountEntries(kind){
     delete touched[id];
   }
   save();
-}
-function backFromCount(kind,to){
-  if(countHasTyped(kind)&&confirm('فيه أرقام لسه مكتوبة، تمسحها ولا تسيبها؟\n\nموافق: امسحها\nإلغاء: سيبها')) clearCountEntries(kind);
-  go(to);
 }
 function refreshDraftDate(){
   var d=state.draft;
@@ -1078,12 +1090,13 @@ function saveShift(){
   var d=ensureDraft();
   var missing=[], neg=[], noPrice=[], countedN=0;
   state.items.forEach(function(it){
-    if(it.hidden) return;
     var l=lineOf(it.id);
     if(!counted(l)){
-      if(num(l.open)+num(l.added)>0) missing.push(it.name);
+      /* A hidden item is one he does not count right now, so it must not nag about a missing count. */
+      if(!it.hidden && num(l.open)+num(l.added)>0) missing.push(it.name);
       return;
     }
+    /* Hidden or not, everything that goes into the saved sheet is checked. */
     countedN++;
     var sold=num(l.open)+num(l.added)-num(l.close);
     if(sold<0) neg.push(it.name);
@@ -1122,7 +1135,10 @@ function saveShift(){
 
 /* ---------- report image ---------- */
 function reportCanvas(sh){
+  var data=ledgerData(sh.lines,sh.noPrices);
+  var moneyTotal=data.totals[4];
   var rows=sh.lines.filter(function(l){ return l.filled && (l.sold!==0 || l.money!==0); });
+  function rowMoney(l){ return (!sh.noPrices && (num(l.sold)===0 || num(l.sell)>0)) ? fmtNum(l.money) : '—'; }
   var W=1000, pad=56, rowH=66, headH=545, footH=300;
   var qtyX=520, moneyX=210;
   var H=headH+Math.max(rows.length,1)*rowH+footH;
@@ -1144,7 +1160,11 @@ function reportCanvas(sh){
   g.fillStyle='#5d6f6c'; g.font='700 30px '+F;
   g.fillText('إجمالي البيع', W-pad, 240);
   g.fillStyle='#0f766e'; g.font='800 92px '+F;
-  g.fillText(fmtNum(sh.totals.money)+' ج.م', W-pad, 330);
+  g.fillText((moneyTotal===null?'—':fmtNum(moneyTotal))+' ج.م', W-pad, 330);
+  if(moneyTotal===null){
+    g.fillStyle='#9a6a12'; g.font='600 24px '+F;
+    g.fillText('قيمة الأصناف اللي من غير سعر بيع مش محسوبة', W-pad, 378);
+  }
   g.fillStyle='#10201d'; g.font='700 32px '+F;
   var summary=fmtNum(sh.totals.qty)+' علبة مباعة   ·   '+fmtNum(sh.totals.counted)+' صنف';
   g.fillText(summary, W-pad, 412);
@@ -1168,7 +1188,7 @@ function reportCanvas(sh){
     g.textAlign='center'; g.font='600 30px '+F;
     g.fillText(fmtNum(x.sold), qtyX, ry);
     g.fillStyle='#0f766e'; g.font='800 30px '+F;
-    g.fillText(fmtNum(x.money), moneyX, ry);
+    g.fillText(rowMoney(x), moneyX, ry);
   });
   var fy=headH+Math.max(rows.length,1)*rowH+40;
   g.strokeStyle='#d9e2e0'; g.lineWidth=2;
@@ -1176,7 +1196,7 @@ function reportCanvas(sh){
   g.textAlign='right'; g.fillStyle='#10201d'; g.font='800 40px '+F;
   g.fillText('إجمالي الوردية', W-pad, fy+70);
   g.textAlign='left'; g.fillStyle='#0f766e'; g.font='800 44px '+F;
-  g.fillText(fmtNum(sh.totals.money)+' ج.م', pad, fy+70);
+  g.fillText((moneyTotal===null?'—':fmtNum(moneyTotal))+' ج.م', pad, fy+70);
   g.textAlign='right'; g.fillStyle='#9bb0ac'; g.font='500 26px '+F;
   g.fillText('جرد الوردية · '+fmtDate(todayISO()), W-pad, H-40);
   return c;
@@ -1346,9 +1366,10 @@ function reportSheetCanvas(sh,isOpen){
   var W=1080, inset=38, width=W-inset*2, right=W-inset-17;
   var F='"Noto Kufi Arabic","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif';
   var ink='#132522', green='#0d7066', soft='#eaf4f1', muted='#51645f', hair='#dce8e4';
-  var adds=reportAdded(sh), sums=repSums(sh), rows=sh.lines, rowH=58;
+  /* Same rows and same totals as the sheet on the screen, so the shared image cannot disagree with it. */
+  var adds=reportAdded(sh), sums=repSums(sh), data=ledgerData(sh.lines,sh.noPrices), rows=data.rows, rowH=58;
   var addH=adds.length ? 74+adds.length*62+52 : 0;
-  var H=193+76+26+150+(addH?addH+26:0)+72+(rows.length+1)*rowH+128;
+  var H=193+76+26+150+(addH?addH+26:0)+72+(rows.length+1)*rowH+128+data.notes.length*34;
   var c=document.createElement('canvas'); c.width=W; c.height=H;
   var g=c.getContext('2d');
   g.textBaseline='middle';
@@ -1380,12 +1401,13 @@ function reportSheetCanvas(sh,isOpen){
                    : ('مقفولة · قفلت '+fmtTime(sh.finishedAt||sh.savedAt));
   text(strip,W/2,231,800,29,green,'center','rtl');
   var y=291, statW=width/5;
+  /* A sum that only covers the counted items is shown as a dash, never as a total. */
   var stats=[
     ['رصيد أول الوردية', fmtNum(sums.open)],
     ['إضافة من المخزن', sums.added>0?('+'+fmtNum(sums.added)):'—'],
-    ['باقي', sh.totals.counted?fmtNum(sums.close):'—'],
-    ['اتباع', sh.totals.counted?fmtNum(sh.totals.qty):'—'],
-    ['الفلوس (ج.م)', sh.totals.counted?fmtNum(sh.totals.money):'—']
+    ['باقي', sums.closeAll?fmtNum(sums.close):'—'],
+    ['اتباع', sums.closeAll?fmtNum(sh.totals.qty):'—'],
+    ['الفلوس (ج.م)', data.totals[4]===null?'—':fmtNum(data.totals[4])]
   ];
   stats.forEach(function(s,i){
     var cx=W-inset-statW*i-statW/2;
@@ -1423,27 +1445,27 @@ function reportSheetCanvas(sh,isOpen){
   text('الصنف',right,cur+27,800,25,ink);
   heads.forEach(function(t,i){ text(t,cols[i],cur+27,800,23,ink,'center','rtl',126); });
   cur+=54;
-  rows.forEach(function(l,i){
-    var ry=cur+rowH/2;
+  rows.forEach(function(r,i){
+    var ry=cur+rowH/2, v=r.values;
     if(i%2===1) rect('#f7faf9',inset,cur,width,rowH);
-    text(l.name,right,ry,700,26,ink,'right','rtl',340);
-    text(fmtNum(l.open),cols[0],ry,700,26,ink,'center','ltr',126);
-    text(num(l.added)>0?('+'+fmtNum(l.added)):'—',cols[1],ry,700,26,num(l.added)>0?green:muted,'center','ltr',126);
-    text(l.filled?fmtNum(l.close):'—',cols[2],ry,700,26,l.filled?ink:muted,'center','ltr',126);
-    text(l.filled?fmtNum(l.sold):'—',cols[3],ry,700,26,l.filled?ink:muted,'center','ltr',126);
-    text(l.filled?fmtNum(l.money):'—',cols[4],ry,800,26,l.filled?green:muted,'center','ltr',126);
+    text(r.name,right,ry,700,26,ink,'right','rtl',340);
+    text(v[0]===null?'—':fmtNum(v[0]),cols[0],ry,700,26,ink,'center','ltr',126);
+    text(v[1]===null?'—':(num(v[1])>0?('+'+fmtNum(v[1])):fmtNum(v[1])),cols[1],ry,700,26,num(v[1])>0?green:muted,'center','ltr',126);
+    text(v[2]===null?'—':fmtNum(v[2]),cols[2],ry,700,26,v[2]===null?muted:ink,'center','ltr',126);
+    text(v[3]===null?'—':fmtNum(v[3]),cols[3],ry,700,26,v[3]===null?muted:ink,'center','ltr',126);
+    text(v[4]===null?'—':fmtNum(v[4]),cols[4],ry,800,26,v[4]===null?muted:green,'center','ltr',126);
     g.strokeStyle=hair; g.lineWidth=1; g.beginPath(); g.moveTo(inset,cur+rowH); g.lineTo(W-inset,cur+rowH); g.stroke();
     cur+=rowH;
   });
   rect(soft,inset,cur,width,rowH);
-  text('الإجمالي',right,cur+rowH/2,800,27,ink);
-  text(fmtNum(sums.open),cols[0],cur+rowH/2,800,26,ink,'center','ltr',126);
-  text(sums.added>0?('+'+fmtNum(sums.added)):'—',cols[1],cur+rowH/2,800,26,sums.added>0?green:muted,'center','ltr',126);
-  text(sums.closeAll?fmtNum(sums.close):'—',cols[2],cur+rowH/2,800,26,sums.closeAll?ink:muted,'center','ltr',126);
-  text(fmtNum(sh.totals.qty),cols[3],cur+rowH/2,800,26,ink,'center','ltr',126);
-  text(fmtNum(sh.totals.money),cols[4],cur+rowH/2,800,27,green,'center','ltr',126);
+  text('الإجمالي (بالجنيه)',right,cur+rowH/2,800,26,ink,'right','rtl',330);
+  data.totals.forEach(function(v,i){
+    text(v===null?'—':fmtNum(v),cols[i],cur+rowH/2,800,i===4?27:26,v===null?muted:(i===4?green:ink),'center','ltr',126);
+  });
   cur+=rowH;
-  text(isOpen?'الكميات بالعلب · الصورة دي لحظة الإرسال، مش تسليم وردية.':'الكميات بالعلب',
+  data.notes.forEach(function(note,i){ text(note,W/2,cur+28+i*34,600,22,'#7c8f8a','center','rtl',width-40); });
+  cur+=data.notes.length*34;
+  text(isOpen?'الصورة دي لحظة الإرسال، مش تسليم وردية.':'ورقة الوردية',
     W/2,cur+52,600,24,'#7c8f8a','center','rtl',width-40);
   return c;
 }
@@ -1612,7 +1634,7 @@ function restoreBad(msg){ alert(msg||'الملف ده مش نسخة من الب�
 function applyRestore(data){
   if(!data || typeof data!=='object'){ restoreBad(); return; }
   var items=data.items, shifts=data.shifts;
-  if(!Array.isArray(items) || !items.length){ restoreBad('الملف مفيهوش أصناف، فمش هيستبدل حاجة.'); return; }
+  if(!Array.isArray(items)){ restoreBad('الملف مفيهوش أصناف، فمش هيستبدل حاجة.'); return; }
   if(shifts!==undefined && shifts!==null && !Array.isArray(shifts)){ restoreBad('الورديات اللي في الملف مش مقروءة.'); return; }
   var list=(shifts||[]).filter(function(sh){ return sh && typeof sh==='object' && sh.date && Array.isArray(sh.lines); });
   var last=list[0];
@@ -1696,6 +1718,67 @@ var TITLES={
   items:['الأصناف','الأسعار والتعديل']
 };
 var BACK={open:'home', add:'open', close:'add', result:'close', shift:'shifts', report:'home', items:'home', shifts:'home'};
+/* ---------- phone back button ----------
+   Every screen gets its own history entry, so the phone's back press (or back swipe) returns to the
+   screen the in-app رجوع arrow goes to instead of leaving the app. The arrow itself goes through the
+   same path, so the two can never disagree. The address bar never changes. */
+var HAPP='shiftInventory.hist';
+var HSID=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+var hStack=['home'], hDepth=0, hPending=null, hBootReset=false;
+function hState(d,s,a){
+  return {app:HAPP, sid:HSID, d:d, s:s, hasA:(a!==undefined&&a!==null), a:(a===undefined||a===null?'':String(a))};
+}
+function hBase(){ try{ history.replaceState(hState(0,'home',undefined),''); }catch(e){} }
+/* The screen the رجوع arrow goes to from here: one step up the app's own path. */
+function hParent(name,a){
+  if(name==='report') return (a==='draft')?'home':'shift';
+  return BACK[name]||null;
+}
+function hChain(name,a){
+  var chain=[], s=name, guard=0;
+  while(s && guard++<20){ chain.unshift(s); s=hParent(s, s==='report'?a:undefined); }
+  if(chain[0]!=='home') chain.unshift('home');
+  return chain;
+}
+function hPush(d,s,a){
+  try{ history.pushState(hState(d,s,a),''); hStack[d]=s; return true; }catch(e){ return false; }
+}
+/* Make the entries behind this screen match the path of `name`. */
+function hSync(name,a){
+  var chain=hChain(name,a), i=0;
+  while(i<hStack.length && i<chain.length && hStack[i]===chain[i]) i++;
+  if(i>=hStack.length){
+    for(var j=i;j<chain.length;j++) hPush(j,chain[j], j===chain.length-1?a:undefined);
+    hDepth=chain.length-1;
+    return;
+  }
+  /* Not a child of the screen on show (finished shift, tab tap): step back to the shared entry, then push the rest. */
+  hPending={chain:chain, i:i, a:a};
+  try{ history.go(-(hStack.length-i)); }catch(e){ hPending=null; }
+}
+function hInit(){
+  var st=null;
+  try{ st=history.state; }catch(e){}
+  var back=(st && st.app===HAPP && typeof st.d==='number' && st.d>0) ? st.d : 0;
+  hStack=['home']; hDepth=0;
+  if(back>0){
+    /* Reloaded on a deeper screen: return to the entry the app opened on, so back on الرئيسية still leaves. */
+    hBootReset=true;
+    try{ history.go(-back); }catch(e){ hBootReset=false; }
+    setTimeout(function(){ if(hBootReset){ hBootReset=false; hBase(); } },800);
+    return;
+  }
+  hBase();
+}
+/* One step back. The entry behind this screen is the screen the arrow goes to, so this is the arrow. */
+function histBack(){
+  if(hDepth>0){ try{ history.back(); return; }catch(e){} }
+  go(BACK[screen]||'home');
+}
+function confirmCountLeave(from){
+  if(from!=='open' && from!=='add' && from!=='close') return;
+  if(countHasTyped(from)&&confirm('فيه أرقام لسه مكتوبة، تمسحها ولا تسيبها؟\n\nموافق: امسحها\nإلغاء: سيبها')) clearCountEntries(from);
+}
 function setSub(t){ $('subtitle').textContent=t; }
 function setBar(btns){
   var bar=$('bar');
@@ -1706,7 +1789,7 @@ function setBar(btns){
   }).join('');
   btns.forEach(function(b){ $(b.id).addEventListener('click',b.on); });
 }
-function go(name,a){
+function show(name,a){
   if(a!==undefined) arg=a;
   if(name!=='home' && name!=='items' && name!=='shifts' && name!=='shift' && name!=='report' && state.draft){ state.draft.step=name; saveSoon(); }
   screen=name;
@@ -1721,15 +1804,15 @@ function go(name,a){
     if(b.dataset.screen===name) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
   });
   if(name==='open'){ renderStep('open'); setBar([
-    {id:'barBack', cls:'ghost', label:'رجوع', on:function(){ backFromCount('open','home'); }},
+    {id:'barBack', cls:'ghost', label:'رجوع', on:histBack},
     {id:'barNext', label:'التالي: الإضافة', on:function(){ go('add'); }}
   ]); }
   if(name==='add'){ renderStep('add'); setBar([
-    {id:'barBack', cls:'ghost', label:'رجوع', on:function(){ backFromCount('add','open'); }},
+    {id:'barBack', cls:'ghost', label:'رجوع', on:histBack},
     {id:'barNext', label:'التالي: آخر الوردية', on:function(){ go('close'); }}
   ]); }
   if(name==='close'){ renderStep('close'); setBar([
-    {id:'barBack', cls:'ghost', label:'رجوع', on:function(){ backFromCount('close','add'); }},
+    {id:'barBack', cls:'ghost', label:'رجوع', on:histBack},
     {id:'barFinish', label:'إنهاء الوردية', on:function(){ if(confirm('تنهي الوردية؟')) saveShift(); }}
   ]); }
   if(name==='result'){ renderResult(); setBar([
@@ -1743,6 +1826,12 @@ function go(name,a){
   if(name==='items'){ renderItems(); setBar(null); }
   document.body.style.paddingBottom = $('bar').hidden ? 'calc(96px + env(safe-area-inset-bottom))' : 'calc(160px + env(safe-area-inset-bottom))';
   window.scrollTo(0,0);
+}
+/* Go to a screen: same rendering, plus the history entry that lets the phone's back button return here. */
+function go(name,a){
+  if(name===screen && a===undefined){ show(name); return; }
+  hSync(name,a);
+  show(name,a);
 }
 
 /* ---------- toast ---------- */
@@ -1900,11 +1989,27 @@ function addItem(){
   save(); renderItems(); toast('اتضاف');
 }
 
-$('backBtn').addEventListener('click',function(){
-  var to=BACK[screen]||'home';
-  if(screen==='open'||screen==='add'||screen==='close') backFromCount(screen,to);
-  else if(screen==='report') go(arg==='draft'?'home':'shift');
-  else go(to);
+$('backBtn').addEventListener('click',histBack);
+/* The phone's back button (and back swipe) arrives here instead of leaving the app. */
+window.addEventListener('popstate',function(ev){
+  var st=ev.state;
+  if(hBootReset){ hBootReset=false; hBase(); show('home'); return; }
+  if(hPending){
+    var p=hPending; hPending=null;
+    hStack.length=p.i;
+    for(var j=p.i;j<p.chain.length;j++) hPush(j,p.chain[j], j===p.chain.length-1?p.a:undefined);
+    hDepth=p.chain.length-1;
+    show(p.chain[p.chain.length-1],p.a);
+    return;
+  }
+  if(st && st.app===HAPP && st.sid===HSID && typeof st.d==='number' && typeof st.s==='string'){
+    hStack.length=st.d+1; hStack[st.d]=st.s; hDepth=st.d;
+    var from=screen;
+    confirmCountLeave(from);
+    show(st.s, st.hasA?st.a:undefined);
+    return;
+  }
+  /* An entry from before this page load, or the page behind the app: let the browser leave. */
 });
 Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'),function(b){
   b.addEventListener('click',function(){ go(b.dataset.screen); });
@@ -1960,13 +2065,16 @@ document.addEventListener('visibilitychange',function(){
 });
 
 /* ---------- boot ---------- */
+hInit();
 state=load();
+var recoveredFromBackup=false;
+if(state.__recovered){ recoveredFromBackup=true; delete state.__recovered; }
 lastSync=readKey(KEY);
 ensureDraft();
 refreshDraftDate();
 save();
 applyTheme(document.documentElement.getAttribute('data-theme')||'light');
-if(state._fromBackup) toast('رجّعت آخر نسخة محفوظة');
+if(recoveredFromBackup) toast('رجّعت آخر نسخة محفوظة');
 go('home');
 
 if('serviceWorker' in navigator){
