@@ -1819,10 +1819,10 @@ function confirmCountLeave(from, done){
   done=done||function(){};
   if(from!=='open' && from!=='add' && from!=='close'){ done(); return; }
   if(!countHasTyped(from)){ done(); return; }
-  dlgConfirm('فيه أرقام لسه مكتوبة، تمسحها ولا تسيبها؟\n\nموافق: امسحها\nإلغاء: سيبها', function(ok){
+  dlgConfirm('فيه أرقام لسه مكتوبة، تمسحها ولا تسيبها؟', function(ok){
     if(ok) clearCountEntries(from);
     done();
-  });
+  }, {no:'سيبها', ok:'امسحها'});
 }
 function setSub(t){ $('subtitle').textContent=t; }
 function setBar(btns){
@@ -1910,14 +1910,14 @@ function dlgShow(cfg){
   $('dlgKick').textContent=(kind==='alert')?'تنبيه':'تأكيد';
   $('dlg').className='dlg'+(cfg.danger?' danger':'');
   $('dlgNo').hidden=(kind==='alert');
-  $('dlgNo').textContent='إلغاء';
-  $('dlgOk').textContent=(kind==='alert')?'تمام':'موافق';
+  $('dlgNo').textContent=cfg.no||'إلغاء';
+  $('dlgOk').textContent=cfg.ok||((kind==='alert')?'تمام':'موافق');
   dlgFocus();
 }
 /* A question: the two answers map to the old confirm's true and false. */
 function dlgConfirm(msg, done, opts){
   var o=opts||{};
-  dlgShow({msg:msg, done:done, kind:'confirm', danger:!!o.danger});
+  dlgShow({msg:msg, done:done, kind:'confirm', danger:!!o.danger, no:o.no, ok:o.ok});
 }
 /* A notice: one button, no answer, like the old alert. */
 function dlgAlert(msg){ dlgShow({msg:msg, done:null, kind:'alert'}); }
