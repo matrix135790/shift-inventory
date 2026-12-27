@@ -1826,7 +1826,7 @@ function confirmCountLeave(from, done){
   dlgConfirm('فيه أرقام لسه مكتوبة، تمسحها ولا تسيبها؟', function(ok){
     if(ok) clearCountEntries(from);
     done();
-  }, {no:'سيبها', ok:'امسحها'});
+  }, {no:'سيبها', ok:'امسحها', flip:true});
 }
 function setSub(t){ $('subtitle').textContent=t; }
 function setBar(btns){
@@ -1936,6 +1936,11 @@ function dlgShow(cfg){
   $('dlg').className='dlg'+(cfg.danger?' danger':'');
   $('dlg').setAttribute('role',(kind==='alert')?'alertdialog':'dialog');
   $('dlgNo').hidden=(kind==='alert');
+  /* Which of the two carries the fill. Off: the confirming answer. On: the safe one, for a question
+     whose confirming answer throws work away. */
+  var flip=!!cfg.flip;
+  $('dlgNo').className='btn'+(flip?'':' ghost');
+  $('dlgOk').className='btn'+(flip?' ghost':' dok');
   $('dlgNo').textContent=cfg.no||'إلغاء';
   $('dlgOk').textContent=cfg.ok||((kind==='alert')?'تمام':'موافق');
   dlgFocus();
@@ -1944,7 +1949,7 @@ function dlgShow(cfg){
 /* A question: the two answers map to the old confirm's true and false. */
 function dlgConfirm(msg, done, opts){
   var o=opts||{};
-  dlgShow({msg:msg, done:done, kind:'confirm', danger:!!o.danger, no:o.no, ok:o.ok});
+  dlgShow({msg:msg, done:done, kind:'confirm', danger:!!o.danger, no:o.no, ok:o.ok, flip:!!o.flip});
 }
 /* A notice: one button, no answer, like the old alert. */
 function dlgAlert(msg){ dlgShow({msg:msg, done:null, kind:'alert'}); }
