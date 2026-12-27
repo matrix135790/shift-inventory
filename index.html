@@ -344,6 +344,8 @@ var AR_D='\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669';
 var FA_D='\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9';
 
 var state, screen='home', arg=null;
+/* The name an item had when its field was focused, so an emptied field can put it back. */
+var nameUndo={};
 var qOpen='', qAdd='', qClose='', qItems='';
 
 function $(id){ return document.getElementById(id); }
@@ -547,12 +549,45 @@ function load(){
   if(fromBak) s._fromBackup=true;
   return normalize(s);
 }
+/* What this tab last saw in KEY, so a write from another tab is noticed instead of overwritten. */
+var lastSync=null, orderDirty=false;
+var tombShifts={}, tombItems={}, dirtyItems={};
+/* Two tabs share one store: keep both sides' records, drop what was deleted here, and let the tab that
+   actually edited an item keep its version. */
+function mergeForeign(other){
+  if(!other || typeof other!=='object') return state;
+  var shifts=[], items=[], seen={}, seenI={}, theirs={}, mine={};
+  (state.shifts||[]).forEach(function(s){ if(s&&s.id&&!seen[s.id]){ seen[s.id]=1; shifts.push(s); } });
+  (other.shifts||[]).forEach(function(s){ if(s&&s.id&&!seen[s.id]&&!tombShifts[s.id]){ seen[s.id]=1; shifts.push(s); } });
+  shifts.sort(function(a,b){ return String(b.savedAt||'').localeCompare(String(a.savedAt||'')); });
+  (other.items||[]).forEach(function(it){ if(it&&it.id&&!tombItems[it.id]) theirs[it.id]=it; });
+  (state.items||[]).forEach(function(it){ if(it&&it.id&&!tombItems[it.id]) mine[it.id]=it; });
+  function put(id){
+    if(seenI[id]) return;
+    seenI[id]=1;
+    items.push(dirtyItems[id]&&mine[id]?mine[id]:(theirs[id]||mine[id]));
+  }
+  if(orderDirty){ Object.keys(mine).forEach(put); }
+  else { Object.keys(theirs).forEach(put); Object.keys(mine).forEach(put); }
+  var draft=draftActive(state.draft)?state.draft:(other.draft||state.draft);
+  return {items:items.length?items:state.items, shifts:shifts.length?shifts:state.shifts, draft:draft};
+}
 function save(){
   var str;
   try{ str=JSON.stringify(state); }catch(e){ return false; }
+  var stored=readKey(KEY);
+  if(stored && lastSync!==null && stored!==lastSync){
+    var other=null;
+    try{ other=JSON.parse(stored); }catch(e){ other=null; }
+    if(other){
+      state=mergeForeign(other);
+      try{ str=JSON.stringify(state); }catch(e){ return false; }
+    }
+  }
   var ok=writeKey(KEY,str);
   if(ok && readKey(KEY)!==str) ok=false;
-  writeKey(BKEY,str);
+  /* The backup copy is the last save that really landed, so it is only written once the main key worked. */
+  if(ok){ lastSync=str; writeKey(BKEY,str); }
   var b=$('storeErr'); if(b) b.hidden=ok;
   return ok;
 }
@@ -992,12 +1027,19 @@ function renderShift(){
   $('delBtn').addEventListener('click',function(){
     if(!confirm('تمسح وردية '+fmtDate(sh.date)+(sh.type ? ` (${sh.type})` : '')+'؟ مش هينرجع تاني.')) return;
     var wasNewest=state.shifts.length && state.shifts[0].id===sh.id;
+    /* Read the draft before the shift leaves the list: carried() still points at it, so an untouched draft reads as empty. */
+    var draftTouched=draftHasData();
+    tombShifts[sh.id]=1;
     state.shifts=state.shifts.filter(function(s){ return s.id!==sh.id; });
-    if(wasNewest && state.draft && !draftHasData()){
-      state.items.forEach(function(it){
-        var l=state.draft.lines[it.id];
-        if(l && (l.close===''||l.close===null)) l.open=carried(it.id);
+    if(wasNewest && state.draft){
+      var d=state.draft, typedOpen=(d.typed&&d.typed.open)||{};
+      Object.keys(d.lines||{}).forEach(function(id){
+        var l=d.lines[id];
+        if(!l) return;
+        if(!draftTouched){ d.lines[id]={open:carried(id), added:0, close:''}; return; }
+        if((l.close===''||l.close===null) && !typedOpen[id]) l.open=carried(id);
       });
+      if(!draftTouched) d.typed={open:{},add:{},close:{}};
     }
     save(); toast('اتمسحت'); go('shifts');
   });
@@ -1066,11 +1108,11 @@ function saveShift(){
   lines.forEach(function(l){ if(l.filled){ t.qty+=l.sold; t.money+=l.money; t.counted++; } });
   var nowISO=new Date().toISOString();
   var shift={id:uid('s'), date:d.date, type:d.type||'', startedAt:d.startedAt||nowISO, finishedAt:nowISO, savedAt:nowISO, lines:lines, totals:t};
-  var oldDraft=d;
-  state.shifts.unshift(shift);
+  var oldDraft=d, oldShifts=state.shifts;
+  state.shifts=[shift].concat(state.shifts);
   state.draft=null; ensureDraft();
   if(!save()){
-    state.shifts.shift(); state.draft=oldDraft;
+    state.shifts=oldShifts; state.draft=oldDraft;
     alert('الحفظ فشل، الوردية مش اتحفظت. اقفل التطبيقات التانية وجرّب تاني.');
     return;
   }
@@ -1584,6 +1626,7 @@ function applyRestore(data){
   var next;
   try{ next=normalize({items:items, shifts:list, draft:null}); }
   catch(e){ restoreBad('الملف فيه بيانات مش مقروءة.'); return; }
+  var prev={items:state.items, shifts:state.shifts, draft:state.draft};
   state.items=next.items; state.shifts=next.shifts; state.draft=null;
   if(inDraft){
     try{
@@ -1595,7 +1638,15 @@ function applyRestore(data){
     }catch(e){ state.draft=null; }
   }
   ensureDraft();
-  if(!save()){ alert('مش قادر أحفظ على الموبايل. اقفل التطبيقات التانية وجرّب تاني.'); return; }
+  tombShifts={}; tombItems={};
+  /* A restore replaces everything on purpose, so it is written as-is and not merged with another tab. */
+  lastSync=readKey(KEY);
+  if(!save()){
+    state.items=prev.items; state.shifts=prev.shifts; state.draft=prev.draft;
+    alert('مش قادر أحفظ على الموبايل، فالنسخة مرجعتش وبياناتك زي ما هي. اقفل التطبيقات التانية وجرّب تاني.');
+    go(screen);
+    return;
+  }
   toast('رجعت النسخة ✓');
   go('home');
 }
@@ -1715,15 +1766,36 @@ document.addEventListener('input',function(e){
   if(inp.value!==v) inp.value=v;
   var d=ensureDraft();
   if(!d.lines[id]) d.lines[id]={open:0, added:0, close:''};
-  d.lines[id][k] = (v==='') ? '' : Number(v);
   var countKind=k==='added'?'add':k==='close'?'close':'open';
-  if(v==='') delete d.typed[countKind][id];
-  else d.typed[countKind][id]=true;
+  if(v==='' && countKind==='open'){
+    /* An emptied opening count keeps the carried number: a blank counts as 0 and fakes the sold count. */
+    d.lines[id].open=carried(id);
+    delete d.typed.open[id];
+  } else {
+    d.lines[id][k] = (v==='') ? '' : Number(v);
+    if(v==='') delete d.typed[countKind][id];
+    else d.typed[countKind][id]=true;
+  }
   d.updatedAt=new Date().toISOString();
   if(countKind==='add' && v!=='') d.addedAt=d.updatedAt;
   inp.classList.toggle('filled', v!=='');
   saveSoon();
   if(screen==='open'||screen==='add'||screen==='close') setSub(subFor(screen));
+});
+
+/* Leaving an emptied opening count puts the carried number back on screen. */
+document.addEventListener('change',function(e){
+  var inp=e.target;
+  if(!inp || !inp.classList || !inp.classList.contains('cq')) return;
+  if(inp.dataset.k!=='open') return;
+  var row=inp.closest('.srow');
+  if(!row) return;
+  if(String(inp.value||'').trim()!=='') return;
+  var id=row.dataset.id, v=carried(id), d=ensureDraft();
+  if(d.lines[id]) d.lines[id].open=v;
+  inp.value=String(v);
+  inp.classList.toggle('filled', v>0);
+  saveSoon();
 });
 
 $('openSearch').addEventListener('input',function(){ qOpen=this.value; $('openList').innerHTML=rowsHTML('open',qOpen); });
@@ -1738,10 +1810,24 @@ $('itemsList').addEventListener('input',function(e){
   var it=itemById(row.dataset.id);
   if(!it) return;
   var f=inp.dataset.f;
-  if(f==='name'){ it.name=inp.value; saveSoon(); return; }
+  if(f==='name'){
+    /* Never save a blank name: keep the last good one, or the item comes back as "صنف N" after a reload. */
+    var nm=String(inp.value||'');
+    if(nm.trim()!==''){ it.name=nm; dirtyItems[it.id]=1; saveSoon(); }
+    return;
+  }
   var v=parsePrice(inp.value);
   it[f]= v===''?0:Number(v);
+  dirtyItems[it.id]=1;
   saveSoon();
+});
+$('itemsList').addEventListener('focusin',function(e){
+  var inp=e.target;
+  if(!inp||!inp.closest||inp.dataset.f!=='name') return;
+  var row=inp.closest('.irow');
+  if(!row) return;
+  var it=itemById(row.dataset.id);
+  if(it) nameUndo[it.id]=it.name;
 });
 $('itemsList').addEventListener('change',function(e){
   var inp=e.target;
@@ -1751,14 +1837,20 @@ $('itemsList').addEventListener('change',function(e){
   if(!it) return;
   if(inp.dataset.f==='name'){
     var v=String(inp.value||'').trim();
-    if(!v){ inp.value=it.name; toast('الاسم مينفعش يبقى فاضي'); return; }
-    it.name=v; inp.value=v; save(); toast('اتغيّر الاسم');
+    if(!v){
+      var back=nameUndo[it.id]||it.name;
+      it.name=back; inp.value=back; dirtyItems[it.id]=1; save();
+      toast('الاسم مينفعش يبقى فاضي');
+      return;
+    }
+    it.name=v; inp.value=v; dirtyItems[it.id]=1; save(); toast('اتغيّر الاسم');
     return;
   }
   if(inp.dataset.f==='sell'){
     var pv=parsePrice(inp.value);
     it.sell=pv===''?0:Number(pv);
     inp.value=pv===''?'':String(it.sell);
+    dirtyItems[it.id]=1;
     save();
   }
 });
@@ -1774,15 +1866,16 @@ $('itemsList').addEventListener('click',function(e){
     var j=i+(act==='up'?-1:1);
     if(j<0||j>=state.items.length) return;
     var t=state.items[i]; state.items[i]=state.items[j]; state.items[j]=t;
-    save(); renderItems();
+    orderDirty=true; save(); renderItems();
     return;
   }
   if(act==='hide'){
-    it.hidden=!it.hidden; save(); renderItems();
+    it.hidden=!it.hidden; dirtyItems[it.id]=1; save(); renderItems();
     return;
   }
   if(act==='del'){
     if(!confirm('تمسح «'+it.name+'» من القائمة؟\nالورديات المحفوظة مش هتتأثر.')) return;
+    tombItems[it.id]=1;
     state.items=state.items.filter(function(x){ return x.id!==it.id; });
     if(state.draft && state.draft.lines) delete state.draft.lines[it.id];
     save(); renderItems(); toast('اتمسح');
@@ -1854,8 +1947,9 @@ window.addEventListener('appinstalled',function(){ $('installBtn').hidden=true; 
 window.addEventListener('storage',function(e){
   if(e.key!==KEY) return;
   var a=document.activeElement;
+  /* Mid-typing the tab keeps its own copy; the other tab's data is merged on the next save instead of dropped. */
   if(a && (a.tagName==='INPUT'||a.tagName==='TEXTAREA')) return;
-  state=load(); ensureDraft(); go(screen);
+  state=load(); lastSync=readKey(KEY); ensureDraft(); go(screen);
 });
 document.addEventListener('visibilitychange',function(){
   if(document.hidden) return;
@@ -1867,6 +1961,7 @@ document.addEventListener('visibilitychange',function(){
 
 /* ---------- boot ---------- */
 state=load();
+lastSync=readKey(KEY);
 ensureDraft();
 refreshDraftDate();
 save();
