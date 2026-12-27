@@ -274,19 +274,20 @@ html[data-theme="dark"] .toast{background:#e9f1ef; color:#10201d}
    One dialog for every question and every notice, so the browser's own confirm/alert never shows. */
 .dlg-back{
   position:fixed; inset:0; z-index:70; display:flex; align-items:center; justify-content:center;
-  padding:16px; background:rgba(8,28,25,.5);
+  padding:16px; background:rgba(8,28,25,.5); overscroll-behavior:contain;
 }
 html[data-theme="dark"] .dlg-back{background:rgba(2,9,8,.66)}
 .dlg{
   width:100%; max-width:400px; max-height:calc(100vh - 32px); overflow:auto;
   background:var(--card); color:var(--ink); border:1px solid var(--line);
   border-radius:var(--radius); box-shadow:0 20px 50px rgba(6,26,23,.3); padding:18px 16px 16px;
+  overscroll-behavior:contain;
 }
 html[data-theme="dark"] .dlg{box-shadow:0 20px 50px rgba(0,0,0,.55)}
 .dlg .dkick{font-size:13px; color:var(--muted); font-weight:800; margin-bottom:4px}
 .dlg .dmsg{font-size:17px; line-height:1.55; margin:0; white-space:pre-line; overflow-wrap:anywhere}
 .dlg .dbtns{display:flex; gap:10px; margin-top:16px}
-.dlg .dbtns .btn{flex:1; min-height:52px; padding:0 10px}
+.dlg .dbtns .btn{flex:1; min-height:52px; padding:8px 10px}
 .dlg.danger .dok{background:var(--neg); color:var(--card); box-shadow:0 3px 9px rgba(173,53,45,.2)}
 html.dlg-open{overflow:hidden}
 </style>
@@ -1933,6 +1934,7 @@ function dlgShow(cfg){
   $('dlgMsg').textContent=cfg.msg==null?'':String(cfg.msg);
   $('dlgKick').textContent=(kind==='alert')?'تنبيه':'تأكيد';
   $('dlg').className='dlg'+(cfg.danger?' danger':'');
+  $('dlg').setAttribute('role',(kind==='alert')?'alertdialog':'dialog');
   $('dlgNo').hidden=(kind==='alert');
   $('dlgNo').textContent=cfg.no||'إلغاء';
   $('dlgOk').textContent=cfg.ok||((kind==='alert')?'تمام':'موافق');
@@ -1961,21 +1963,28 @@ function dlgHide(){
   $('dlgBack').hidden=true;
   document.documentElement.classList.remove('dlg-open');
   dlgSetBackground(false);
-  var r=dlgReturn; dlgReturn=null;
-  if(r && r.focus && document.contains(r)){ try{ r.focus(); }catch(e){} }
   if(dlgAfter.length){
     var q=dlgAfter; dlgAfter=[];
     for(var i=0;i<q.length;i++){ try{ q[i](); }catch(e){} }
   }
 }
+/* Focus goes back to what had it, but only if the answer left us on the same screen: a screen change
+   would drop the focus on an element that is about to be hidden, and a count field would flash the keyboard. */
+function dlgRestoreFocus(wasScreen){
+  var r=dlgReturn; dlgReturn=null;
+  if(!r || !r.focus) return;
+  if(screen!==wasScreen) return;
+  if(!r.isConnected || !r.getClientRects().length) return;
+  try{ r.focus(); }catch(e){}
+}
 /* Answering: drop the dialog's history entry first, then run the answer where it belongs. */
 function dlgFinish(res){
   if(!dlgOpen) return;
-  var cb=dlgCb;
+  var cb=dlgCb, was=screen;
   dlgHide();
   if(dlgGuard){
     dlgGuard=false; dlgPopping=true;
-    dlgDeferred=function(){ if(cb) cb(res); };
+    dlgDeferred=function(){ try{ if(cb) cb(res); } finally { dlgRestoreFocus(was); } };
     /* A popstate that never arrives must not wedge the dialog: the same 800ms fallback the boot reset uses. */
     clearTimeout(dlgPopTimer);
     dlgPopTimer=setTimeout(dlgPopSettled,800);
@@ -1983,8 +1992,8 @@ function dlgFinish(res){
     catch(e){ dlgPopSettled(); }
     return;
   }
-  if(cb) cb(res);
-  dlgDrainQueue();
+  try{ if(cb) cb(res); }
+  finally{ dlgRestoreFocus(was); dlgDrainQueue(); }
 }
 /* The dialog's history entry is gone: run the answer, then anything that queued up behind it. */
 function dlgPopSettled(){
@@ -2174,9 +2183,9 @@ window.addEventListener('popstate',function(ev){
   if(dlgPopping){ dlgPopSettled(); return; }
   /* Back while the dialog is open closes the dialog and goes no further. */
   if(dlgOpen){
-    var dcb=dlgCb; dlgGuard=false; dlgHide();
-    if(dcb) dcb(false);
-    dlgDrainQueue();
+    var dcb=dlgCb, dwas=screen; dlgGuard=false; dlgHide();
+    try{ if(dcb) dcb(false); }
+    finally{ dlgRestoreFocus(dwas); dlgDrainQueue(); }
     return;
   }
   if(hBootReset){ hBootReset=false; hBase(); show('home'); return; }
