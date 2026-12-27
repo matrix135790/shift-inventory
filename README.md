@@ -5,3 +5,21 @@
 Single-page app: `index.html`, with an offline cache in `sw.js` and `manifest.webmanifest`.
 
 Opens straight from the phone; data stays on the device unless you choose to share a backup.
+
+## Tests
+
+The app is covered by browser tests: a real Chrome at phone size (360x740) drives the same flows
+by hand — adding items and counts, the question when leaving a counting screen with numbers typed
+(both answers), the back press closing a dialog, ending a shift, deleting a shift, a notice, a
+reload with a dialog open, and a write from a second tab while a dialog is open. They check what
+is stored as well as what is on screen.
+
+```
+npm install
+npm test
+```
+
+`npm test` starts `serve.js` (a small static server with no dependencies) and runs everything in
+`tests/` with Playwright. It uses the Chrome already installed on the machine (`channel: 'chrome'`
+in `playwright.config.js`), so nothing downloads a browser bundle. `npm start` serves the app on
+http://127.0.0.1:4173 if you want to look at it yourself.

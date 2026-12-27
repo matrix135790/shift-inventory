@@ -1,0 +1,13 @@
+{
+  "name": "shift-inventory",
+  "version": "1.0.0",
+  "private": true,
+  "description": "جرد الوردية — تطبيق جرد السجائر لكل وردية",
+  "scripts": {
+    "start": "node serve.js",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}
