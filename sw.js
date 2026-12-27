@@ -1,4 +1,4 @@
-var CACHE='shift-inv-v13';
+var CACHE='shift-inv-v14';
 var ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-512-maskable.png','./apple-touch-icon.png'];
 self.addEventListener('install',function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(ASSETS);}).then(function(){return self.skipWaiting();}));
@@ -18,7 +18,8 @@ self.addEventListener('fetch',function(e){
           var cp=res.clone();
           return caches.open(CACHE).then(function(c){return c.put('./index.html',cp);}).then(function(){return res;});
         }
-        return res;
+        /* A 4xx/5xx from the server is not the app: open the copy already on the phone instead. */
+        return caches.match('./index.html').then(function(hit){ return hit||res; });
       }).catch(function(){
         return caches.match('./index.html').then(function(hit){ return hit||caches.match('./'); });
       })
