@@ -269,6 +269,26 @@ html[data-theme="dark"] .toast{background:#e9f1ef; color:#10201d}
 .rep-arow .nm span{display:block;font-size:12.5px;color:var(--muted);font-weight:600}
 .rep-arow .pl{font-weight:800;font-size:17px;color:var(--accent);direction:ltr;unicode-bidi:isolate}
 .rep-foot{font-size:13px;color:var(--muted);font-weight:700;text-align:center;padding-top:9px;border-top:1px solid var(--line)}
+
+/* ---------- in-app dialog ----------
+   One dialog for every question and every notice, so the browser's own confirm/alert never shows. */
+.dlg-back{
+  position:fixed; inset:0; z-index:70; display:flex; align-items:center; justify-content:center;
+  padding:16px; background:rgba(8,28,25,.5);
+}
+html[data-theme="dark"] .dlg-back{background:rgba(2,9,8,.66)}
+.dlg{
+  width:100%; max-width:400px; max-height:calc(100vh - 32px); overflow:auto;
+  background:var(--card); color:var(--ink); border:1px solid var(--line);
+  border-radius:var(--radius); box-shadow:0 20px 50px rgba(6,26,23,.3); padding:18px 16px 16px;
+}
+html[data-theme="dark"] .dlg{box-shadow:0 20px 50px rgba(0,0,0,.55)}
+.dlg .dkick{font-size:13px; color:var(--muted); font-weight:800; margin-bottom:4px}
+.dlg .dmsg{font-size:17px; line-height:1.55; margin:0; white-space:pre-line; overflow-wrap:anywhere}
+.dlg .dbtns{display:flex; gap:10px; margin-top:16px}
+.dlg .dbtns .btn{flex:1; min-height:52px; padding:0 10px}
+.dlg.danger .dok{background:var(--neg); color:var(--card); box-shadow:0 3px 9px rgba(173,53,45,.2)}
+html.dlg-open{overflow:hidden}
 </style>
 </head>
 <body>
@@ -333,6 +353,16 @@ html[data-theme="dark"] .toast{background:#e9f1ef; color:#10201d}
 </nav>
 
 <input type="file" id="restoreFile" accept="application/json,.json,text/plain" hidden>
+<div class="dlg-back" id="dlgBack" hidden>
+  <div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgKick" aria-describedby="dlgMsg">
+    <div class="dkick" id="dlgKick">تأكيد</div>
+    <p class="dmsg" id="dlgMsg"></p>
+    <div class="dbtns">
+      <button type="button" class="btn ghost" id="dlgNo">إلغاء</button>
+      <button type="button" class="btn dok" id="dlgOk">موافق</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 <script>
 (function(){
@@ -783,8 +813,10 @@ function renderHome(){
   if($('resumeBtn')) $('resumeBtn').addEventListener('click',resumeDraft);
   if($('repDraftBtn')) $('repDraftBtn').addEventListener('click',function(){ go('report','draft'); });
   if($('restartBtn')) $('restartBtn').addEventListener('click',function(){
-    if(!confirm('تبدأ وردية جديدة وتلغي الجرد اللي فاتح؟')) return;
-    state.draft=newDraft(); state.draft.started=true; save(); go('open');
+    dlgConfirm('تبدأ وردية جديدة وتلغي الجرد اللي فاتح؟', function(ok){
+      if(!ok) return;
+      state.draft=newDraft(); state.draft.started=true; save(); go('open');
+    }, {danger:true});
   });
   if($('goItemsBtn')) $('goItemsBtn').addEventListener('click',function(){ go('items'); });
 }
@@ -1037,23 +1069,25 @@ function renderShift(){
   $('shareSheetBtn').addEventListener('click',function(){ shareShift(sh,true); });
   $('repBtn').addEventListener('click',function(){ go('report',sh.id); });
   $('delBtn').addEventListener('click',function(){
-    if(!confirm('تمسح وردية '+fmtDate(sh.date)+(sh.type ? ` (${sh.type})` : '')+'؟ مش هينرجع تاني.')) return;
-    var wasNewest=state.shifts.length && state.shifts[0].id===sh.id;
-    /* Read the draft before the shift leaves the list: carried() still points at it, so an untouched draft reads as empty. */
-    var draftTouched=draftHasData();
-    tombShifts[sh.id]=1;
-    state.shifts=state.shifts.filter(function(s){ return s.id!==sh.id; });
-    if(wasNewest && state.draft){
-      var d=state.draft, typedOpen=(d.typed&&d.typed.open)||{};
-      Object.keys(d.lines||{}).forEach(function(id){
-        var l=d.lines[id];
-        if(!l) return;
-        if(!draftTouched){ d.lines[id]={open:carried(id), added:0, close:''}; return; }
-        if((l.close===''||l.close===null) && !typedOpen[id]) l.open=carried(id);
-      });
-      if(!draftTouched) d.typed={open:{},add:{},close:{}};
-    }
-    save(); toast('اتمسحت'); go('shifts');
+    dlgConfirm('تمسح وردية '+fmtDate(sh.date)+(sh.type ? ` (${sh.type})` : '')+'؟ مش هينرجع تاني.', function(ok){
+      if(!ok) return;
+      var wasNewest=state.shifts.length && state.shifts[0].id===sh.id;
+      /* Read the draft before the shift leaves the list: carried() still points at it, so an untouched draft reads as empty. */
+      var draftTouched=draftHasData();
+      tombShifts[sh.id]=1;
+      state.shifts=state.shifts.filter(function(s){ return s.id!==sh.id; });
+      if(wasNewest && state.draft){
+        var d=state.draft, typedOpen=(d.typed&&d.typed.open)||{};
+        Object.keys(d.lines||{}).forEach(function(id){
+          var l=d.lines[id];
+          if(!l) return;
+          if(!draftTouched){ d.lines[id]={open:carried(id), added:0, close:''}; return; }
+          if((l.close===''||l.close===null) && !typedOpen[id]) l.open=carried(id);
+        });
+        if(!draftTouched) d.typed={open:{},add:{},close:{}};
+      }
+      save(); toast('اتمسحت'); go('shifts');
+    }, {danger:true});
   });
 }
 
@@ -1107,30 +1141,34 @@ function saveShift(){
   if(missing.length) issues.push('• '+fmtNum(missing.length)+' صنف فيه رصيد ومش مجرود: '+list3(missing));
   if(neg.length) issues.push('• المباع بالسالب في '+fmtNum(neg.length)+' صنف: '+list3(neg)+' (آخر الوردية أكبر من أول الوردية + الإضافة)');
   if(noPrice.length) issues.push('• '+fmtNum(noPrice.length)+' صنف اتباع من غير سعر بيع: '+list3(noPrice)+' (فلوسهم هتتحسب صفر)');
-  if(issues.length){
-    if(!confirm('قبل ما نحفظ:\n\n'+issues.join('\n')+'\n\nتحفظ زي ما هو؟')) return;
+  function commit(){
+    var lines=state.items.map(function(it){
+      var l=lineOf(it.id), c=counted(l);
+      var sold=c ? num(l.open)+num(l.added)-num(l.close) : 0;
+      return {itemId:it.id, name:it.name, open:num(l.open), added:num(l.added),
+        close:c?num(l.close):null, sold:sold, filled:c, sell:num(it.sell),
+        money:c?sold*num(it.sell):0};
+    });
+    var t={qty:0, money:0, counted:0};
+    lines.forEach(function(l){ if(l.filled){ t.qty+=l.sold; t.money+=l.money; t.counted++; } });
+    var nowISO=new Date().toISOString();
+    var shift={id:uid('s'), date:d.date, type:d.type||'', startedAt:d.startedAt||nowISO, finishedAt:nowISO, savedAt:nowISO, lines:lines, totals:t};
+    var oldDraft=d, oldShifts=state.shifts;
+    state.shifts=[shift].concat(state.shifts);
+    state.draft=null; ensureDraft();
+    if(!save()){
+      state.shifts=oldShifts; state.draft=oldDraft;
+      dlgAlert('الحفظ فشل، الوردية مش اتحفظت. اقفل التطبيقات التانية وجرّب تاني.');
+      return;
+    }
+    toast('اتحفظت الوردية ✓');
+    go('shift', shift.id);
   }
-  var lines=state.items.map(function(it){
-    var l=lineOf(it.id), c=counted(l);
-    var sold=c ? num(l.open)+num(l.added)-num(l.close) : 0;
-    return {itemId:it.id, name:it.name, open:num(l.open), added:num(l.added),
-      close:c?num(l.close):null, sold:sold, filled:c, sell:num(it.sell),
-      money:c?sold*num(it.sell):0};
-  });
-  var t={qty:0, money:0, counted:0};
-  lines.forEach(function(l){ if(l.filled){ t.qty+=l.sold; t.money+=l.money; t.counted++; } });
-  var nowISO=new Date().toISOString();
-  var shift={id:uid('s'), date:d.date, type:d.type||'', startedAt:d.startedAt||nowISO, finishedAt:nowISO, savedAt:nowISO, lines:lines, totals:t};
-  var oldDraft=d, oldShifts=state.shifts;
-  state.shifts=[shift].concat(state.shifts);
-  state.draft=null; ensureDraft();
-  if(!save()){
-    state.shifts=oldShifts; state.draft=oldDraft;
-    alert('الحفظ فشل، الوردية مش اتحفظت. اقفل التطبيقات التانية وجرّب تاني.');
+  if(issues.length){
+    dlgConfirm('قبل ما نحفظ:\n\n'+issues.join('\n')+'\n\nتحفظ زي ما هو؟', function(ok){ if(ok) commit(); });
     return;
   }
-  toast('اتحفظت الوردية ✓');
-  go('shift', shift.id);
+  commit();
 }
 
 /* ---------- report image ---------- */
@@ -1630,7 +1668,7 @@ function restoreFromText(){
   if(data2){ applyRestore(data2); return; }
   restoreBad('مش لاقي فيها نسخة. الصق رسالة النسخة اللي جت من البرنامج كاملة.');
 }
-function restoreBad(msg){ alert(msg||'الملف ده مش نسخة من البرنامج.'); }
+function restoreBad(msg){ dlgAlert(msg||'الملف ده مش نسخة من البرنامج.'); }
 function applyRestore(data){
   if(!data || typeof data!=='object'){ restoreBad(); return; }
   var items=data.items, shifts=data.shifts;
@@ -1644,33 +1682,35 @@ function applyRestore(data){
     +(inDraft?'، ومعاهم الوردية المفتوحة ('+fmtDate(data.draft.date)+')':'')
     +'.\n\nهيستبدل اللي على التليفون دلوقتي'
     +(draftHasData()?' والجرد اللي فاتح هيتلغي':'')+'.\n\nترجّع؟';
-  if(!confirm(msg)) return;
-  var next;
-  try{ next=normalize({items:items, shifts:list, draft:null}); }
-  catch(e){ restoreBad('الملف فيه بيانات مش مقروءة.'); return; }
-  var prev={items:state.items, shifts:state.shifts, draft:state.draft};
-  state.items=next.items; state.shifts=next.shifts; state.draft=null;
-  if(inDraft){
-    try{
-      state.draft={date:String(data.draft.date), type:String(data.draft.type||''),
-        startedAt:String(data.draft.startedAt||''), updatedAt:String(data.draft.updatedAt||''),
-        addedAt:String(data.draft.addedAt||''), started:!!data.draft.started,
-        step:String(data.draft.step||'open'), lines:data.draft.lines,
-        typed:data.draft.typed||{open:{},add:{},close:{}}};
-    }catch(e){ state.draft=null; }
-  }
-  ensureDraft();
-  tombShifts={}; tombItems={};
-  /* A restore replaces everything on purpose, so it is written as-is and not merged with another tab. */
-  lastSync=readKey(KEY);
-  if(!save()){
-    state.items=prev.items; state.shifts=prev.shifts; state.draft=prev.draft;
-    alert('مش قادر أحفظ على الموبايل، فالنسخة مرجعتش وبياناتك زي ما هي. اقفل التطبيقات التانية وجرّب تاني.');
-    go(screen);
-    return;
-  }
-  toast('رجعت النسخة ✓');
-  go('home');
+  dlgConfirm(msg, function(ok){
+    if(!ok) return;
+    var next;
+    try{ next=normalize({items:items, shifts:list, draft:null}); }
+    catch(e){ restoreBad('الملف فيه بيانات مش مقروءة.'); return; }
+    var prev={items:state.items, shifts:state.shifts, draft:state.draft};
+    state.items=next.items; state.shifts=next.shifts; state.draft=null;
+    if(inDraft){
+      try{
+        state.draft={date:String(data.draft.date), type:String(data.draft.type||''),
+          startedAt:String(data.draft.startedAt||''), updatedAt:String(data.draft.updatedAt||''),
+          addedAt:String(data.draft.addedAt||''), started:!!data.draft.started,
+          step:String(data.draft.step||'open'), lines:data.draft.lines,
+          typed:data.draft.typed||{open:{},add:{},close:{}}};
+      }catch(e){ state.draft=null; }
+    }
+    ensureDraft();
+    tombShifts={}; tombItems={};
+    /* A restore replaces everything on purpose, so it is written as-is and not merged with another tab. */
+    lastSync=readKey(KEY);
+    if(!save()){
+      state.items=prev.items; state.shifts=prev.shifts; state.draft=prev.draft;
+      dlgAlert('مش قادر أحفظ على الموبايل، فالنسخة مرجعتش وبياناتك زي ما هي. اقفل التطبيقات التانية وجرّب تاني.');
+      go(screen);
+      return;
+    }
+    toast('رجعت النسخة ✓');
+    go('home');
+  });
 }
 function readRestoreFile(file){
   if(!file) return;
@@ -1775,9 +1815,14 @@ function histBack(){
   if(hDepth>0){ try{ history.back(); return; }catch(e){} }
   go(BACK[screen]||'home');
 }
-function confirmCountLeave(from){
-  if(from!=='open' && from!=='add' && from!=='close') return;
-  if(countHasTyped(from)&&confirm('فيه أرقام لسه مكتوبة، تمسحها ولا تسيبها؟\n\nموافق: امسحها\nإلغاء: سيبها')) clearCountEntries(from);
+function confirmCountLeave(from, done){
+  done=done||function(){};
+  if(from!=='open' && from!=='add' && from!=='close'){ done(); return; }
+  if(!countHasTyped(from)){ done(); return; }
+  dlgConfirm('فيه أرقام لسه مكتوبة، تمسحها ولا تسيبها؟\n\nموافق: امسحها\nإلغاء: سيبها', function(ok){
+    if(ok) clearCountEntries(from);
+    done();
+  });
 }
 function setSub(t){ $('subtitle').textContent=t; }
 function setBar(btns){
@@ -1813,7 +1858,7 @@ function show(name,a){
   ]); }
   if(name==='close'){ renderStep('close'); setBar([
     {id:'barBack', cls:'ghost', label:'رجوع', on:histBack},
-    {id:'barFinish', label:'إنهاء الوردية', on:function(){ if(confirm('تنهي الوردية؟')) saveShift(); }}
+    {id:'barFinish', label:'إنهاء الوردية', on:function(){ dlgConfirm('تنهي الوردية؟', function(ok){ if(ok) saveShift(); }) }}
   ]); }
   if(name==='result'){ renderResult(); setBar([
     {id:'barBack', cls:'ghost', label:'رجوع', on:function(){ go('close'); }},
@@ -1843,6 +1888,89 @@ function toast(msg){
   clearTimeout(toastTimer);
   toastTimer=setTimeout(function(){ t.classList.remove('show'); }, 2400);
 }
+
+/* ---------- in-app dialog ----------
+   One dialog for every question and every notice: the app's own card, in both themes, instead of the
+   browser's confirm/alert. While it is open it owns one extra history entry, so the phone's back button
+   closes it and goes no further; that entry is dropped again the moment the dialog closes. */
+var dlgOpen=false, dlgCb=null, dlgGuard=false, dlgPopping=false, dlgDeferred=null, dlgQueue=null, dlgReturn=null;
+function dlgShow(cfg){
+  if(dlgPopping){ dlgQueue=cfg; return; }
+  if(!dlgOpen){
+    dlgOpen=true;
+    dlgReturn=document.activeElement;
+    $('dlgBack').hidden=false;
+    document.documentElement.classList.add('dlg-open');
+    try{ history.pushState({app:HAPP+'.dialog', sid:HSID},''); dlgGuard=true; }
+    catch(e){ dlgGuard=false; }
+  }
+  dlgCb=cfg.done||null;
+  var kind=cfg.kind||'confirm';
+  $('dlgMsg').textContent=cfg.msg==null?'':String(cfg.msg);
+  $('dlgKick').textContent=(kind==='alert')?'تنبيه':'تأكيد';
+  $('dlg').className='dlg'+(cfg.danger?' danger':'');
+  $('dlgNo').hidden=(kind==='alert');
+  $('dlgNo').textContent='إلغاء';
+  $('dlgOk').textContent=(kind==='alert')?'تمام':'موافق';
+  dlgFocus();
+}
+/* A question: the two answers map to the old confirm's true and false. */
+function dlgConfirm(msg, done, opts){
+  var o=opts||{};
+  dlgShow({msg:msg, done:done, kind:'confirm', danger:!!o.danger});
+}
+/* A notice: one button, no answer, like the old alert. */
+function dlgAlert(msg){ dlgShow({msg:msg, done:null, kind:'alert'}); }
+function dlgFocus(){
+  var b=$('dlgNo').hidden?$('dlgOk'):$('dlgNo');
+  try{ b.focus(); }catch(e){}
+}
+function dlgFocusables(){
+  var a=[];
+  if(!$('dlgNo').hidden) a.push($('dlgNo'));
+  a.push($('dlgOk'));
+  return a;
+}
+function dlgHide(){
+  dlgOpen=false; dlgCb=null;
+  $('dlgBack').hidden=true;
+  document.documentElement.classList.remove('dlg-open');
+  var r=dlgReturn; dlgReturn=null;
+  if(r && r.focus && document.contains(r)){ try{ r.focus(); }catch(e){} }
+}
+/* Answering: drop the dialog's history entry first, then run the answer where it belongs. */
+function dlgFinish(res){
+  if(!dlgOpen) return;
+  var cb=dlgCb;
+  dlgHide();
+  if(dlgGuard){
+    dlgGuard=false; dlgPopping=true;
+    dlgDeferred=function(){ if(cb) cb(res); };
+    try{ history.back(); }
+    catch(e){ dlgPopping=false; var f=dlgDeferred; dlgDeferred=null; if(f) f(); }
+    return;
+  }
+  if(cb) cb(res);
+}
+$('dlgNo').addEventListener('click',function(){ dlgFinish(false); });
+$('dlgOk').addEventListener('click',function(){ dlgFinish(true); });
+document.addEventListener('keydown',function(e){
+  if(!dlgOpen) return;
+  if(e.key==='Escape'||e.key==='Esc'){ e.preventDefault(); dlgFinish(false); return; }
+  if(e.key!=='Tab') return;
+  var list=dlgFocusables(), i=list.indexOf(document.activeElement);
+  if(e.shiftKey){
+    if(i<=0){ e.preventDefault(); list[list.length-1].focus(); }
+  } else if(i<0 || i>=list.length-1){
+    e.preventDefault(); list[0].focus();
+  }
+});
+/* Focus never leaves the dialog while it is open. */
+document.addEventListener('focusin',function(e){
+  if(!dlgOpen) return;
+  if($('dlg').contains(e.target)) return;
+  dlgFocus();
+});
 
 /* ---------- events ---------- */
 document.addEventListener('input',function(e){
@@ -1963,11 +2091,13 @@ $('itemsList').addEventListener('click',function(e){
     return;
   }
   if(act==='del'){
-    if(!confirm('تمسح «'+it.name+'» من القائمة؟\nالورديات المحفوظة مش هتتأثر.')) return;
-    tombItems[it.id]=1;
-    state.items=state.items.filter(function(x){ return x.id!==it.id; });
-    if(state.draft && state.draft.lines) delete state.draft.lines[it.id];
-    save(); renderItems(); toast('اتمسح');
+    dlgConfirm('تمسح «'+it.name+'» من القائمة؟\nالورديات المحفوظة مش هتتأثر.', function(ok){
+      if(!ok) return;
+      tombItems[it.id]=1;
+      state.items=state.items.filter(function(x){ return x.id!==it.id; });
+      if(state.draft && state.draft.lines) delete state.draft.lines[it.id];
+      save(); renderItems(); toast('اتمسح');
+    }, {danger:true});
   }
 });
 
@@ -1993,6 +2123,20 @@ $('backBtn').addEventListener('click',histBack);
 /* The phone's back button (and back swipe) arrives here instead of leaving the app. */
 window.addEventListener('popstate',function(ev){
   var st=ev.state;
+  /* The dialog is taking its own history entry back off: run the answer now that the entry is gone. */
+  if(dlgPopping){
+    dlgPopping=false;
+    var df=dlgDeferred; dlgDeferred=null;
+    if(df) df();
+    if(dlgQueue){ var q=dlgQueue; dlgQueue=null; dlgShow(q); }
+    return;
+  }
+  /* Back while the dialog is open closes the dialog and goes no further. */
+  if(dlgOpen){
+    var dcb=dlgCb; dlgGuard=false; dlgHide();
+    if(dcb) dcb(false);
+    return;
+  }
   if(hBootReset){ hBootReset=false; hBase(); show('home'); return; }
   if(hPending){
     var p=hPending; hPending=null;
@@ -2004,9 +2148,9 @@ window.addEventListener('popstate',function(ev){
   }
   if(st && st.app===HAPP && st.sid===HSID && typeof st.d==='number' && typeof st.s==='string'){
     hStack.length=st.d+1; hStack[st.d]=st.s; hDepth=st.d;
-    var from=screen;
-    confirmCountLeave(from);
-    show(st.s, st.hasA?st.a:undefined);
+    var from=screen, toS=st.s, toA=(st.hasA?st.a:undefined);
+    /* The question about the typed numbers comes first; the screen changes once it is answered. */
+    confirmCountLeave(from, function(){ show(toS, toA); });
     return;
   }
   /* An entry from before this page load, or the page behind the app: let the browser leave. */
