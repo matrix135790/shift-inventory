@@ -11,14 +11,18 @@
     "format:check": "prettier --check .",
     "lighthouse": "lighthouse https://matrix135790.github.io/shift-inventory/ --form-factor=mobile --screenEmulation.mobile --only-categories=performance,accessibility,best-practices --chrome-flags=\"--headless=new --no-sandbox --disable-dev-shm-usage\" --output=json --output=html --output-path=./lighthouse-report --quiet",
     "lighthouse:ci": "lhci autorun; status=$?; node scripts/lighthouse-scores.js; exit $status",
-    "lighthouse:scores": "node scripts/lighthouse-scores.js"
+    "lighthouse:scores": "node scripts/lighthouse-scores.js",
+    "build": "node scripts/build.js",
+    "test:site": "npm run build && playwright test -c playwright.site.config.js"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@lhci/cli": "0.18.0",
     "@playwright/test": "1.66.1",
     "axe-core": "4.14.1",
+    "html-minifier-terser": "7.2.0",
     "lighthouse": "13.9.1",
+    "marked": "15.0.12",
     "prettier": "3.10.3"
   }
 }
