@@ -20,3 +20,7 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run tests
         run: npm test
+      - name: Build the published site
+        run: npm run build
+      - name: Run the same tests against the built site
+        run: npx playwright test -c playwright.site.config.js
