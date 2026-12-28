@@ -1,4 +1,4 @@
-var CACHE = 'shift-inv-v15';
+var CACHE = 'shift-inv-v16';
 var ASSETS = [
   './',
   './index.html',
