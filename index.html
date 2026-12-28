@@ -1879,7 +1879,16 @@
             Object.keys(theirs).forEach(put);
             Object.keys(mine).forEach(put);
           }
-          var draft = draftActive(state.draft) ? state.draft : other.draft || state.draft;
+          /* The newer draft wins, not the last copy to save: a copy left open with older counts must
+     not write over what was counted since in the other one. */
+          var myDraft = state.draft,
+            theirDraft = other.draft;
+          var myTime = (myDraft && (myDraft.updatedAt || myDraft.startedAt)) || '';
+          var theirTime = (theirDraft && (theirDraft.updatedAt || theirDraft.startedAt)) || '';
+          var draft =
+            draftActive(theirDraft) && (!draftActive(myDraft) || theirTime > myTime)
+              ? theirDraft
+              : myDraft || theirDraft;
           return {
             items: items.length ? items : state.items,
             shifts: shifts.length ? shifts : state.shifts,
