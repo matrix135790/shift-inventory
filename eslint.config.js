@@ -2,6 +2,11 @@
 // tools never disagree. The app is a single HTML file whose JavaScript lives in inline <script>
 // blocks, so the HTML files go through a processor that hands those blocks to ESLint as if they
 // were .js files, keeping their line numbers.
+//
+// The processor parses that HTML with htmlparser2. package.json overrides htmlparser2 to 11, which
+// brings domutils 4.1.0: the 3.x line carries three security advisories and has no patched release.
+// The processor's output is unchanged by that jump, and a deliberate error planted in an inline
+// script still comes back with its line number.
 const js = require('@eslint/js');
 const globals = require('globals');
 const html = require('eslint-plugin-html');
