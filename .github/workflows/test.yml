@@ -18,6 +18,18 @@ jobs:
       - run: npm ci
       - name: Run ESLint
         run: npm run lint
+  html:
+    name: HTML
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Validate the page's structure and accessibility
+        run: npm run html-validate
   test:
     name: Test
     runs-on: ubuntu-latest

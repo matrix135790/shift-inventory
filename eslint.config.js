@@ -83,8 +83,15 @@ module.exports = [
   },
 
   {
-    // Node-side code: the static server, the build, the Lighthouse report, the Playwright configs.
-    files: ['serve.js', 'scripts/**/*.js', 'playwright.config.js', 'playwright.site.config.js'],
+    // Node-side code: the static server, the build, the Lighthouse report, the Playwright configs,
+    // and the html-validate config, which is a CommonJS module like this one.
+    files: [
+      'serve.js',
+      'scripts/**/*.js',
+      'playwright.config.js',
+      'playwright.site.config.js',
+      'html-validate.config.js',
+    ],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'commonjs',
