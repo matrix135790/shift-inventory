@@ -2,11 +2,16 @@ name: mirror
 
 # A second copy of this repository lives on GitLab, and this job keeps it level with main. If GitHub
 # access is ever lost, the code is still there and still current: every push to main is pushed on to
-# the mirror. The mirror's SSH key is a deploy key with write access to that one repository; it is
-# kept in this repository's Actions secrets, never in the repository itself.
+# the mirror. A daily run repeats the same push, so a single failed run cannot leave the mirror
+# quietly stale behind a repository that still looks fine. The mirror's SSH key is a deploy key with
+# write access to that one repository; it is kept in this repository's Actions secrets, never in the
+# repository itself.
 on:
   push:
     branches: [main]
+  schedule:
+    # 03:17 UTC, once a day.
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 permissions:
