@@ -1,28 +1,39 @@
 #!/usr/bin/env bash
-# Install the Postgres client that matches a server's major version.
+# Make sure the pg_dump on this machine can read the server.
 #
 # pg_dump refuses to dump a server newer than itself ("aborting because of server version
-# mismatch"), and psql older than a dump cannot run the \restrict line pg_dump writes into it. The
-# client on a GitHub runner is always a little behind Supabase's server, and Ubuntu's own
-# repositories carry a single version, so this adds the PostgreSQL project's repository and installs
-# the client named on the command line.
+# mismatch"). The other way round is fine: a newer pg_dump reads an older server, and its output
+# restores into the server it came from. So the only thing that matters is that the client's major
+# version is at least the server's, and on most machines it already is - this only installs one when
+# it is not.
+#
+# Ubuntu's own repositories carry a single version, so the install comes from the PostgreSQL
+# project's repository.
 #
 # Usage: scripts/install-pg-client.sh <server-major>   e.g. scripts/install-pg-client.sh 17
 set -euo pipefail
 
-major="${1:?usage: install-pg-client.sh <server-major>}"
+server_major="${1:?usage: install-pg-client.sh <server-major>}"
 
-case "$major" in
+case "$server_major" in
   '' | *[!0-9]*)
-    echo "install-pg-client: '$major' is not a major version number" >&2
+    echo "install-pg-client: '$server_major' is not a major version number" >&2
     exit 1
     ;;
 esac
 
-if command -v pg_dump >/dev/null && pg_dump --version | grep -q " $major\."; then
-  echo "install-pg-client: pg_dump $major is already installed"
+# "pg_dump (PostgreSQL) 18.7 (Ubuntu 18.7-1.pgdg26.04+5)" -> 18
+client_major() {
+  pg_dump --version 2>/dev/null | sed -n 's/.* \([0-9][0-9]*\)\..*/\1/p' | head -n 1
+}
+
+have=$(client_major || true)
+if [ -n "$have" ] && [ "$have" -ge "$server_major" ]; then
+  echo "install-pg-client: pg_dump $have is new enough for a $server_major server"
   exit 0
 fi
+
+echo "install-pg-client: pg_dump ${have:-missing} cannot read a $server_major server, installing $server_major"
 
 # The key is the one the PostgreSQL project publishes for its own apt repository.
 sudo install -d /usr/share/postgresql-common/pgdg
@@ -34,12 +45,13 @@ echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] \
 https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" |
   sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
 sudo apt-get update -qq
-sudo apt-get install -y -qq --no-install-recommends "postgresql-client-$major"
+sudo apt-get install -y -qq --no-install-recommends "postgresql-client-$server_major"
 
-if ! pg_dump --version | grep -q " $major\."; then
-  echo "install-pg-client: postgresql-client-$major installed but pg_dump still reports:" >&2
+after=$(client_major || true)
+if [ -z "$after" ] || [ "$after" -lt "$server_major" ]; then
+  echo "install-pg-client: still on pg_dump ${after:-none}, which cannot read a $server_major server" >&2
   pg_dump --version >&2
   exit 1
 fi
 
-pg_dump --version
+echo "install-pg-client: pg_dump $after installed"
