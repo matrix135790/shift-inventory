@@ -46,12 +46,20 @@ phone profile (mobile form factor, simulated slow 4G) for performance, accessibi
 practices, and writes `lighthouse-report.report.json` and `lighthouse-report.report.html` in the
 repo root. It needs Chrome; it uses the one on the machine.
 
-`npm run lighthouse:ci` runs the same audit through Lighthouse CI and checks the scores in
-`lighthouserc.json`: performance must stay at or above 0.90 and accessibility at or above 0.95, and
-best practices warn below 0.95. The published site measures 0.99–1.00 on performance, 1.00 on
-accessibility and 1.00 on best practices, so the thresholds leave room for a slow run without
-letting a real regression through. That gate runs on every pull request, in
-`.github/workflows/lighthouse.yml`.
+`npm run lighthouse:ci` runs the same audit five times through Lighthouse CI, takes the median of
+the five, and checks it against the scores in `lighthouserc.json`:
+
+- performance at or above 0.90
+- accessibility at or above 0.95
+- best practices at or above 0.95, as a warning rather than a block
+- total page weight at or below 300 KB, which is the part of the gate that does not depend on how
+  fast the machine is
+
+The published site measures 0.98–1.00 on performance, 1.00 on accessibility and 1.00 on best
+practices, and weighs 230 KB. Five runs rather than one because a single run varies a lot by
+machine: a first run on a fresh CI runner has landed at 0.71 and 0.81 with a 2.6 s total blocking
+time, while the median of five stays at 1.00. The gate runs on every pull request, in
+`.github/workflows/lighthouse.yml`, and prints what each run measured so the numbers are in the log.
 
 ## Secrets
 
