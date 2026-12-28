@@ -1,0 +1,54 @@
+name: deploy
+
+# GitHub Pages publishes the built site in _site, never the repository sources: the deploy is the
+# one place the app's own HTML, CSS and JavaScript are minified. Tests run before the upload, so a
+# push that breaks them is not published, and a failed build leaves the last good deployment live.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and test the site
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run the tests on the sources
+        run: npm test
+      - name: Build the published site
+        run: npm run build
+      - name: Run the same tests against the built site
+        run: npx playwright test -c playwright.site.config.js
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
