@@ -8,6 +8,22 @@
 <meta name="theme-color" content="#0f766e">
 <!-- Sentry error monitoring (project: shift-inventory). Async so it never blocks the app when offline. -->
 <script src="https://js.sentry-cdn.com/34bed5856c55b4b388336d52b7c1144a.min.js" crossorigin="anonymous" async></script>
+<!-- Google Analytics 4: property "Matrix", web stream "shift-inventory web" (G-F1DNZ22M9R).
+     Only loads on the published site, so local runs and the test suite send nothing. -->
+<script>
+(function(){
+  if (location.hostname !== 'matrix135790.github.io') return;
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  window.gtag = gtag;
+  gtag('js', new Date());
+  gtag('config', 'G-F1DNZ22M9R');
+  var s = document.createElement('script');
+  s.async = true;
+  s.src = 'https://www.googletagmanager.com/gtag/js?id=G-F1DNZ22M9R';
+  document.head.appendChild(s);
+})();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
