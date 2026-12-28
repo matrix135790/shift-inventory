@@ -76,9 +76,19 @@ It needs `gitleaks` on the path (8.30.1 is what it was last run with) and exits 
 anything. `npm test` does not run it. The same scan runs on every push and pull request, in
 `.github/workflows/secrets.yml`.
 
+## Backup and restore
+
+The database behind the app is the one thing that cannot be rebuilt from this repository, and the
+Supabase free plan keeps no backups of its own. `.github/workflows/backup.yml` dumps it weekly,
+encrypts the dump, keeps it as a workflow artifact for 90 days, and then restores that same artifact
+into a scratch database and compares every table against the source. [docs/BACKUP.md](docs/BACKUP.md)
+has the whole procedure: taking a backup by hand, decrypting it, restoring it, and proving the
+restore worked.
+
 ## المستندات
 
 - [GUIDE.md](GUIDE.md) — دليل الاستخدام خطوة بخطوة: تبدأ وردية، تكتب الرصيد، الإضافة، آخر الوردية، التقرير، والنسخة الاحتياطية، مع صور من التطبيق. ونسخة PDF جاهزة للطباعة: [docs/guide-ar.pdf](docs/guide-ar.pdf)
+- [docs/BACKUP.md](docs/BACKUP.md) — نسخة قاعدة البيانات: إمتى بتتعمل، بتتشفّر إزاي، وإزاي ترجّعها وتتأكد إنها سليمة.
 - [CHANGELOG.md](CHANGELOG.md) — تاريخ التطبيق، كل تعديل في سطر.
 - [PRIVACY.md](PRIVACY.md) — البيانات بتتخزن فين، وإيه اللي بيتحسب، وإزاي توقف التحليلات أو تمسح بياناتك.
 - [TERMS.md](TERMS.md) — شروط الاستخدام باختصار.
