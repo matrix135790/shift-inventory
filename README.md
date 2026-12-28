@@ -30,19 +30,19 @@ the engine.
 three counting screens, the shifts list, a saved shift sheet and a dialog. Serious and critical
 findings fail the test; moderate and minor ones are printed and attached to the report.
 
-```
+```sh
 npm install
 npm test
 ```
 
 `npm test` starts `serve.js` (a small static server with no dependencies) and runs everything in
-`tests/` with Playwright. `npm start` serves the app on http://127.0.0.1:4173 if you want to look at
-it yourself.
+`tests/` with Playwright. `npm start` serves the app on <http://127.0.0.1:4173> if you want to look
+at it yourself.
 
 ## Speed and accessibility checks
 
-`npm run lighthouse` audits the published site https://matrix135790.github.io/shift-inventory/ on a
-phone profile (mobile form factor, simulated slow 4G) for performance, accessibility and best
+`npm run lighthouse` audits the published site <https://matrix135790.github.io/shift-inventory/> on
+a phone profile (mobile form factor, simulated slow 4G) for performance, accessibility and best
 practices, and writes `lighthouse-report.report.json` and `lighthouse-report.report.html` in the
 repo root. It needs Chrome; it uses the one on the machine.
 
@@ -68,7 +68,7 @@ using the rules in `.gitleaks.toml`: the default rule set, with one allowlist en
 localStorage key names (`shiftInventory.v1`, `shiftInventory.v2`, `shiftInventory.v2.bak`). Those read
 as a key being assigned to a variable called `KEY`; they are not secrets, and nothing else is exempt.
 
-```
+```sh
 npm run secrets
 ```
 

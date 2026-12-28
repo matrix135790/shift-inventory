@@ -48,3 +48,16 @@ jobs:
         run: npm run build
       - name: Run the same tests against the built site
         run: npx playwright test -c playwright.site.config.js
+
+  markdown:
+    name: Markdown
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint the docs
+        run: npm run markdownlint
