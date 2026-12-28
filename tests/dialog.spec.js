@@ -312,3 +312,43 @@ test('a write from a second tab waits for the open dialog', async ({ page, conte
   const st = await state(page);
   expect(st.shifts.map((s) => s.id)).toContain('s9');
 });
+
+// Two copies of the app (the installed one plus a browser tab) can both hold the open shift. The
+// copy left open with older counts must not write over the counts typed since in the other copy:
+// the newer draft wins, not whichever copy saved last.
+test('a stale copy saving last keeps the newer open shift', async ({ page, context }) => {
+  const older = draft({ lines: lines(0, 3) });
+  older.updatedAt = '2026-12-27T05:00:00.000Z';
+  await seed(page, { items: ITEMS, shifts: [], draft: older });
+  await page.goto('/');
+  await page.click('#resumeBtn');
+  const cell = page.locator('.srow[data-id="i1"] .cq');
+  await expect(cell).toBeVisible();
+  /* Typing in this copy keeps the count field focused, so it stops taking the other copy's writes. */
+  await cell.click();
+
+  const newer = JSON.parse(JSON.stringify(older));
+  newer.updatedAt = '2026-12-27T06:00:00.000Z';
+  newer.lines.i1.close = 7;
+  const other = await context.newPage();
+  await other.goto('/');
+  await other.evaluate(
+    ([k, st]) => {
+      const saved = JSON.parse(localStorage.getItem(k));
+      saved.draft = st;
+      localStorage.setItem(k, JSON.stringify(saved));
+    },
+    [KEY, newer]
+  );
+  await page.waitForTimeout(300);
+
+  /* Leaving the stale copy flushes its own draft over the stored one. */
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await page.waitForTimeout(300);
+
+  expect((await state(page)).draft.lines.i1.close).toBe(7);
+  /* Reopening the app must not bring the older number back either. */
+  await page.reload();
+  await page.waitForTimeout(300);
+  expect((await state(page)).draft.lines.i1.close).toBe(7);
+});
