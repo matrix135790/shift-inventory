@@ -38,3 +38,10 @@ npm run secrets
 It needs `gitleaks` on the path (8.30.1 is what it was last run with) and exits non-zero if it finds
 anything. `npm test` does not run it. The same scan runs on every push and pull request, in
 `.github/workflows/secrets.yml`.
+
+## المستندات
+
+- [GUIDE.md](GUIDE.md) — دليل الاستخدام خطوة بخطوة: تبدأ وردية، تكتب الرصيد، الإضافة، آخر الوردية، التقرير، والنسخة الاحتياطية، مع صور من التطبيق. ونسخة PDF جاهزة للطباعة: [docs/guide-ar.pdf](docs/guide-ar.pdf)
+- [CHANGELOG.md](CHANGELOG.md) — تاريخ التطبيق، كل تعديل في سطر.
+- [PRIVACY.md](PRIVACY.md) — البيانات بتتخزن فين، وإيه اللي بيتحسب، وإزاي توقف التحليلات أو تمسح بياناتك.
+- [TERMS.md](TERMS.md) — شروط الاستخدام باختصار.
