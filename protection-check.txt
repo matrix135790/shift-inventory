@@ -1,0 +1,1 @@
+Branch protection PR path check. Safe to delete.
