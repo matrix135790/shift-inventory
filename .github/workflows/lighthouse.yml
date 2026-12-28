@@ -1,0 +1,30 @@
+name: lighthouse
+
+# A change that makes the page slower or less accessible cannot merge: this audits the published
+# site on a phone profile and fails the pull request when the scores drop below the thresholds in
+# lighthouserc.json.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    name: Lighthouse
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Audit the live site on a phone and check the scores
+        run: npm run lighthouse:ci
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-report
+          path: lighthouse-reports
