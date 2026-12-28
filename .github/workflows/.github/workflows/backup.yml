@@ -1,0 +1,232 @@
+name: backup
+
+# The database is the one part of this project that cannot be rebuilt from the repository: the code
+# is on GitHub and mirrored to GitLab, but the rows exist in a single place. Supabase's free plan
+# takes no backups of its own - the dashboard says "No backups" - so this workflow is the only copy.
+#
+# It also does not trust itself. Once the encrypted dump is written, a second job downloads that
+# same artifact, restores it into an empty scratch database and compares every table against the
+# source. A backup that cannot be restored turns the run red instead of sitting there looking
+# healthy, which is the failure that actually loses data.
+on:
+  schedule:
+    # Mondays, 02:23 UTC - once a week, in the quietest hour this project has.
+    - cron: '23 2 * * 1'
+  # The "back it up now" button: use it before anything risky, and after any schema change.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+env:
+  # Schemas the dump leaves out, and the schemas the drill then ignores on both sides. `vault` holds
+  # Supabase Vault's secrets, encrypted with a key that lives only in this project: restoring them
+  # anywhere else gives ciphertext nobody can read, and the extension behind them does not exist on
+  # a plain Postgres, so a dump that included them could not be restored at all. `pgbouncer` is
+  # Supabase's own plumbing. Everything else - auth, storage, realtime, public, and any schema a
+  # future app adds - is in the backup.
+  EXCLUDED_SCHEMAS: vault pgbouncer
+
+jobs:
+  dump:
+    name: Dump and encrypt
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      stamp: ${{ steps.prep.outputs.stamp }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Stamp the run for the file name
+        id: prep
+        run: |
+          set -euo pipefail
+          stamp=$(date -u +%Y-%m-%dT%H%MZ)
+          echo "stamp=$stamp" >> "$GITHUB_OUTPUT"
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+
+      - name: Install the pg_dump that matches the server
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          # The runner's psql can read the server's version even when it is older than the server,
+          # but pg_dump refuses to dump a server newer than itself ("aborting because of server
+          # version mismatch"). So ask the server which major it is, and install that client.
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          major=$(psql "$SUPABASE_DB_URL" -tAc "select current_setting('server_version_num')::int / 10000")
+          echo "server major version: $major"
+          echo "SERVER_MAJOR=$major" >> "$GITHUB_ENV"
+          scripts/install-pg-client.sh "$major"
+
+      - name: Dump the database
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          dump="out/backup-$STAMP.sql"
+          flags=()
+          for schema in $EXCLUDED_SCHEMAS; do flags+=(--exclude-schema="$schema"); done
+          # Plain SQL on purpose: it can be read, grepped and restored with nothing but psql, which
+          # is what someone reaching for a backup at a bad moment needs.
+          pg_dump "$SUPABASE_DB_URL" \
+            --format=plain \
+            --no-owner \
+            --no-privileges \
+            --exclude-extension=supabase_vault \
+            "${flags[@]}" \
+            --file="$dump"
+          ls -l "$dump"
+
+      - name: Check the dump is real before it is encrypted
+        run: |
+          set -euo pipefail
+          dump="out/backup-$STAMP.sql"
+          test -s "$dump"
+          grep -q -- '-- PostgreSQL database dump complete' "$dump"
+          tables=$(grep -c '^CREATE TABLE ' "$dump" || true)
+          echo "tables in the dump: $tables"
+          # An empty dump is the failure this whole workflow exists to catch: it would upload
+          # happily and restore to nothing.
+          test "$tables" -ge 1
+
+      - name: Encrypt the dump
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dump="out/backup-$STAMP.sql"
+          # The passphrase goes through a file, never a command line, so it cannot be read out of
+          # the process list or echoed into the log.
+          passfile="$RUNNER_TEMP/passphrase"
+          printf '%s' "$BACKUP_PASSPHRASE" > "$passfile"
+          gpg --batch --yes --quiet \
+            --pinentry-mode loopback \
+            --passphrase-file "$passfile" \
+            --symmetric \
+            --cipher-algo AES256 \
+            --s2k-digest-algo SHA512 \
+            --s2k-count 65011712 \
+            --output "$dump.gpg" \
+            "$dump"
+          rm -f "$passfile"
+          shred -u "$dump"
+
+      - name: Prove nothing readable is leaving the runner
+        run: |
+          set -euo pipefail
+          dump="out/backup-$STAMP.sql"
+          test ! -e "$dump"
+          first=$(head -c 2 "$dump.gpg" | od -An -tx1 | tr -d ' \n')
+          echo "first bytes of the artifact: $first"
+          # Every gpg message starts with a binary packet header, never with '-'.
+          case "$first" in
+            8c* | 85* | 84*) ;;
+            *)
+              echo "the artifact does not start like a gpg message"
+              exit 1
+              ;;
+          esac
+          if grep -a -q -m1 'PostgreSQL database dump' "$dump.gpg"; then
+            echo "plain SQL found inside the artifact"
+            exit 1
+          fi
+          echo "encrypted: no plain SQL in the artifact"
+
+      - name: Record what the artifact is
+        run: |
+          set -euo pipefail
+          dump="out/backup-$STAMP.sql"
+          {
+            echo "dump_stamp: $STAMP"
+            echo "server_major: $SERVER_MAJOR"
+            echo "excluded_schemas: $EXCLUDED_SCHEMAS"
+            echo "encrypted_file: $(basename "$dump.gpg")"
+            echo "encrypted_bytes: $(stat -c %s "$dump.gpg")"
+            echo "encrypted_sha256: $(sha256sum "$dump.gpg" | cut -d' ' -f1)"
+            echo "source: supabase project pdhaeuzgwtehuyitvqkz, database postgres"
+          } > out/META.txt
+          cat out/META.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: supabase-backup-${{ steps.prep.outputs.stamp }}
+          path: out/
+          # 90 days is the longest a free repository keeps an artifact. With a weekly run that is
+          # about thirteen copies on hand at any moment; older ones are meant to expire.
+          retention-days: 90
+          if-no-files-found: error
+
+  verify:
+    name: Restore the backup into a scratch database
+    needs: dump
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: supabase-backup-${{ needs.dump.outputs.stamp }}
+          path: out
+
+      - name: Start an empty database of the same version as the server
+        run: |
+          set -euo pipefail
+          major=$(sed -n 's/^server_major: *//p' out/META.txt)
+          file=$(sed -n 's/^encrypted_file: *//p' out/META.txt)
+          sha=$(sed -n 's/^encrypted_sha256: *//p' out/META.txt)
+          excluded=$(sed -n 's/^excluded_schemas: *//p' out/META.txt)
+          echo "SERVER_MAJOR=$major" >> "$GITHUB_ENV"
+          echo "BACKUP_FILE=out/$file" >> "$GITHUB_ENV"
+          echo "BACKUP_SHA256=$sha" >> "$GITHUB_ENV"
+          echo "EXCLUDED_SCHEMAS=$excluded" >> "$GITHUB_ENV"
+          # A throwaway server of the same major version, so the restore exercises the same engine
+          # the data came from rather than whatever the runner happens to have installed.
+          docker run --detach --name scratch \
+            --env POSTGRES_USER=scratch \
+            --env POSTGRES_PASSWORD=scratch \
+            --env POSTGRES_DB=scratch \
+            --publish 5433:5432 \
+            "postgres:$major"
+          ready=0
+          for _ in $(seq 1 30); do
+            if docker exec scratch pg_isready --username scratch >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != 1 ]; then
+            docker logs scratch
+            echo "the scratch database did not come up"
+            exit 1
+          fi
+          echo "scratch database ready"
+
+      - name: Install the matching psql for the restore
+        run: |
+          set -euo pipefail
+          # psql older than the dump cannot run the \restrict line pg_dump writes at the top of the
+          # file, and the restore stops there.
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          scripts/install-pg-client.sh "$SERVER_MAJOR"
+
+      - name: Restore drill
+        env:
+          SOURCE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SCRATCH_DB_URL: postgresql://scratch:scratch@127.0.0.1:5433/scratch
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: scripts/restore-drill.sh
