@@ -96,7 +96,9 @@ async function main() {
   fs.writeFileSync(path.join(out, 'index.html'), minified);
 
   const kb = (n) => (n / 1024).toFixed(1) + ' KB';
-  console.log('index.html ' + kb(Buffer.byteLength(source)) + ' -> ' + kb(Buffer.byteLength(minified)));
+  console.log(
+    'index.html ' + kb(Buffer.byteLength(source)) + ' -> ' + kb(Buffer.byteLength(minified))
+  );
   console.log('copied ' + copies.length + ' files and docs/, rendered ' + pages.length + ' pages');
 }
 

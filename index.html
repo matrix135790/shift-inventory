@@ -1600,12 +1600,6 @@
           p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
           return (neg ? '-' : '') + p.join('.');
         }
-        function money(n) {
-          return iso(fmtNum(n)) + ' ج.م';
-        }
-        function packs(n) {
-          return fmtNum(n) + ' علبة';
-        }
         function uid(p) {
           return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         }
@@ -1664,9 +1658,6 @@
           if (out === '' || out === '.') return '';
           return out;
         }
-        function sanitizePrice(v) {
-          return parsePrice(v);
-        }
         function normSearch(s) {
           return String(s)
             .replace(/[\u0623\u0625\u0622\u0627]/g, '\u0627')
@@ -1717,7 +1708,7 @@
         function migrateOld() {
           var raw = readKey(OLDKEY);
           if (!raw) return null;
-          var o = null;
+          var o;
           try {
             o = JSON.parse(raw);
           } catch (e) {
@@ -1904,7 +1895,7 @@
           }
           var stored = readKey(KEY);
           if (stored && lastSync !== null && stored !== lastSync) {
-            var other = null;
+            var other;
             try {
               other = JSON.parse(stored);
             } catch (e) {
@@ -2100,9 +2091,6 @@
         function counted(l) {
           return !!l && l.close !== '' && l.close !== null && l.close !== undefined;
         }
-        function soldOf(l) {
-          return counted(l) ? num(l.open) + num(l.added) - num(l.close) : null;
-        }
         function lineOf(id) {
           var d = state.draft;
           if (!d) return { open: 0, added: 0, close: '' };
@@ -2266,16 +2254,6 @@
               '</div>';
           });
           return out || '<div class="empty">مفيش صنف بالاسم ده.</div>';
-        }
-        function closeCount() {
-          var c = 0,
-            t = 0;
-          countOrder().forEach(function (it) {
-            if (it.hidden) return;
-            t++;
-            if (counted(lineOf(it.id))) c++;
-          });
-          return { c: c, t: t };
         }
         function renderStep(kind) {
           var d = ensureDraft();
@@ -2519,7 +2497,7 @@
           var totals =
             '<tr><th scope="row">الإجمالي <span class="tot-unit">(بالجنيه)</span></th>' +
             data.totals
-              .map(function (v, i) {
+              .map(function (v) {
                 return ledgerMoneyNumber(v, 'إجمالي العمود غير محسوب');
               })
               .join('') +
@@ -3093,7 +3071,7 @@
             navigator.canShare &&
             navigator.canShare({ files: [file] })
           ) {
-            var p = null;
+            var p;
             try {
               p = navigator.share({ files: [file], title: title, text: title });
             } catch (e) {
@@ -3783,7 +3761,7 @@
               restoreBad('المتصفح ده مش قادر يقرا النص.');
               return;
             }
-            var bytes = null;
+            var bytes;
             try {
               bytes = b64urlDecode(m[1]);
             } catch (e) {
@@ -3804,7 +3782,7 @@
             }
             new Response(ds.readable).arrayBuffer().then(
               function (buf) {
-                var data = null;
+                var data;
                 try {
                   data = JSON.parse(new TextDecoder().decode(buf));
                 } catch (e) {
@@ -3822,7 +3800,7 @@
             );
             return;
           }
-          var data2 = null;
+          var data2;
           try {
             data2 = JSON.parse(raw);
           } catch (e) {
@@ -3922,7 +3900,7 @@
           if (!file) return;
           var r = new FileReader();
           r.onload = function () {
-            var data = null;
+            var data;
             try {
               data = JSON.parse(String(r.result || ''));
             } catch (e) {
@@ -3940,7 +3918,6 @@
           r.readAsText(file);
         }
         function backupCardHTML() {
-          var n = state.shifts.length;
           return (
             '<details class="backup-disclosure">' +
             '<summary>نسخة احتياطية</summary>' +
@@ -4333,6 +4310,8 @@
           }
           /* A live dialog is never replaced silently: whatever it was waiting for is settled first. */
           var guard = 0;
+          /* prev(false) closes the dialog, which is what clears dlgOpen and dlgCb. */
+          // eslint-disable-next-line no-unmodified-loop-condition
           while (dlgOpen && dlgCb && guard++ < 5) {
             var prev = dlgCb;
             dlgCb = null;
@@ -4476,6 +4455,8 @@
         }
         /* Queued dialogs open in the order they were asked for, and never over a live one. */
         function dlgDrainQueue() {
+          /* dlgShow opens the dialog, which is what clears this condition. */
+          // eslint-disable-next-line no-unmodified-loop-condition
           while (dlgQueue.length && !dlgOpen && !dlgPopping) {
             dlgShow(dlgQueue.shift());
           }
