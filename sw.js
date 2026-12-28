@@ -1,3 +1,6 @@
+/* A service worker is one classic script with no page to share its scope with, so its top-level
+   declarations are the worker's own globals. */
+/* eslint-disable no-implicit-globals */
 var CACHE = 'shift-inv-v16';
 var ASSETS = [
   './',
