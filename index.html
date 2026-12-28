@@ -1,8 +1,10 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-theme="light">
+<html lang="ar" dir="rtl" translate="no" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- The app is Arabic and its text is Arabic: keep browsers from offering to translate it. -->
+    <meta name="google" content="notranslate" />
     <title>جرد الوردية</title>
     <meta name="description" content="جرد السجائر وفلوس كل وردية" />
     <meta name="theme-color" content="#0f766e" />
@@ -4166,9 +4168,12 @@
             renderItems();
             setBar(null);
           }
-          document.body.style.paddingBottom = $('bar').hidden
-            ? 'calc(96px + env(safe-area-inset-bottom))'
-            : 'calc(160px + env(safe-area-inset-bottom))';
+          /* The tab bar and the action bar are fixed over the page, and each one carries the
+             phone's safe-area inset in its own height, so measure them instead of guessing a
+             number. The extra 32px keeps the last card's price field clear of the bar. */
+          var tabsH = $('tabs').offsetHeight,
+            barH = $('bar').hidden ? 0 : $('bar').offsetHeight;
+          document.body.style.paddingBottom = tabsH + barH + 32 + 'px';
           window.scrollTo(0, 0);
         }
         /* Go to a screen: same rendering, plus the history entry that lets the phone's back button return here. */
