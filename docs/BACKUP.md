@@ -160,7 +160,7 @@ scripts/restore-drill.sh
 
 It prints what it compared and ends with either
 
-```
+```text
 restore drill: PASS - the restored copy matches the source exactly
 ```
 

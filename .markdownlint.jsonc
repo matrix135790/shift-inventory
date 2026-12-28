@@ -1,0 +1,13 @@
+// markdownlint reads the docs the way a reader meets them: headings that start at the top and never
+// skip a level, lists and fences that are closed and consistent, links that point somewhere. It is
+// the third reader of this repository, after ESLint (the JavaScript) and html-validate (the page).
+//
+// The file is JSONC rather than a JS module like the other two configs: markdownlint finds it by
+// name on its own, with no flag, and the comments still explain each choice.
+{
+  "default": true,
+  // Line length. The prose here is written in long paragraphs and Prettier leaves a paragraph as it
+  // was, so the only way to satisfy this rule would be to rewrap every sentence in the docs without
+  // changing a word. The line a reader sees is decided by the window, not by the file.
+  "MD013": false,
+}
