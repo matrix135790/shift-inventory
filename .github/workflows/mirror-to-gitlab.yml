@@ -1,0 +1,40 @@
+name: mirror
+
+# A second copy of this repository lives on GitLab, and this job keeps it level with main. If GitHub
+# access is ever lost, the code is still there and still current: every push to main is pushed on to
+# the mirror. The mirror's SSH key is a deploy key with write access to that one repository; it is
+# kept in this repository's Actions secrets, never in the repository itself.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror
+  cancel-in-progress: true
+
+jobs:
+  mirror:
+    name: Push main to the GitLab mirror
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Push to the mirror
+        env:
+          MIRROR_REPO: ${{ secrets.GITLAB_REPO }}
+          MIRROR_KEY: ${{ secrets.GITLAB_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$MIRROR_KEY" > ~/.ssh/mirror_key
+          chmod 600 ~/.ssh/mirror_key
+          ssh-keyscan gitlab.com >> ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/mirror_key -o IdentitiesOnly=yes"
+          git push --force "$MIRROR_REPO" "HEAD:refs/heads/main"
+          git push --force --tags "$MIRROR_REPO"
