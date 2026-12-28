@@ -12,12 +12,34 @@
     },
     "assert": {
       "assertions": {
-        "categories:performance": ["error", { "minScore": 0.75, "aggregationMethod": "median" }],
+        "categories:performance": [
+          "error",
+          {
+            "minScore": 0.75,
+            "aggregationMethod": "median"
+          }
+        ],
         "categories:accessibility": [
           "error",
-          { "minScore": 0.95, "aggregationMethod": "median" }
+          {
+            "minScore": 0.95,
+            "aggregationMethod": "median"
+          }
         ],
-        "categories:best-practices": ["warn", { "minScore": 0.95, "aggregationMethod": "median" }]
+        "categories:best-practices": [
+          "warn",
+          {
+            "minScore": 0.95,
+            "aggregationMethod": "median"
+          }
+        ],
+        "total-byte-weight": [
+          "error",
+          {
+            "maxNumericValue": 300000,
+            "aggregationMethod": "median"
+          }
+        ]
       }
     },
     "upload": {
