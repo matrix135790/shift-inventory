@@ -12,48 +12,76 @@ const ITEMS = [
 
 function lines(open, close) {
   const out = {};
-  ITEMS.forEach(it => { out[it.id] = { open: open, added: 0, close: close === undefined ? '' : close }; });
+  ITEMS.forEach((it) => {
+    out[it.id] = { open: open, added: 0, close: close === undefined ? '' : close };
+  });
   return out;
 }
 
 function draft(opts) {
   opts = opts || {};
   const typed = { open: {}, add: {}, close: {} };
-  if (opts.typed) Object.keys(opts.typed).forEach(k => { typed.open[k] = true; });
+  if (opts.typed)
+    Object.keys(opts.typed).forEach((k) => {
+      typed.open[k] = true;
+    });
   return {
-    date: '2026-12-27', type: 'صباحية', step: opts.step || 'open',
-    startedAt: '2026-12-27T05:00:00.000Z', updatedAt: '2026-12-27T05:00:00.000Z', addedAt: '',
-    started: true, lines: opts.lines || lines(0), typed: typed,
+    date: '2026-12-27',
+    type: 'صباحية',
+    step: opts.step || 'open',
+    startedAt: '2026-12-27T05:00:00.000Z',
+    updatedAt: '2026-12-27T05:00:00.000Z',
+    addedAt: '',
+    started: true,
+    lines: opts.lines || lines(0),
+    typed: typed,
   };
 }
 
 function savedShift(id, date) {
-  const ls = ITEMS.map(it => ({
-    itemId: it.id, name: it.name, open: 20, added: 0, close: 16, sold: 4, filled: true, sell: it.sell, money: 4 * it.sell,
+  const ls = ITEMS.map((it) => ({
+    itemId: it.id,
+    name: it.name,
+    open: 20,
+    added: 0,
+    close: 16,
+    sold: 4,
+    filled: true,
+    sell: it.sell,
+    money: 4 * it.sell,
   }));
   return {
-    id: id, date: date || '2026-12-26', type: 'مسائية',
-    startedAt: '2026-12-26T18:05:00.000Z', finishedAt: '2026-12-27T04:40:00.000Z', savedAt: '2026-12-27T04:40:00.000Z',
-    lines: ls, totals: { qty: 12, money: 720, counted: 3 }, noPrices: false,
+    id: id,
+    date: date || '2026-12-26',
+    type: 'مسائية',
+    startedAt: '2026-12-26T18:05:00.000Z',
+    finishedAt: '2026-12-27T04:40:00.000Z',
+    savedAt: '2026-12-27T04:40:00.000Z',
+    lines: ls,
+    totals: { qty: 12, money: 720, counted: 3 },
+    noPrices: false,
   };
 }
 
 // Seeds storage before the app boots. The sessionStorage guard keeps a reload from re-seeding,
 // so a test that reloads the page keeps the data the app itself has written.
 async function seed(page, state, theme) {
-  await page.addInitScript(([theme, st, key]) => {
-    try {
-      if (!sessionStorage.getItem('si-seeded')) {
-        localStorage.setItem('shiftInventory.theme', theme || 'light');
-        localStorage.setItem(key, JSON.stringify(st));
-        localStorage.setItem(key + '.bak', JSON.stringify(st));
-        sessionStorage.setItem('si-seeded', '1');
-      }
-    } catch (e) {}
-  }, [theme || 'light', state, KEY]);
+  await page.addInitScript(
+    ([theme, st, key]) => {
+      try {
+        if (!sessionStorage.getItem('si-seeded')) {
+          localStorage.setItem('shiftInventory.theme', theme || 'light');
+          localStorage.setItem(key, JSON.stringify(st));
+          localStorage.setItem(key + '.bak', JSON.stringify(st));
+          sessionStorage.setItem('si-seeded', '1');
+        }
+      } catch (e) {}
+    },
+    [theme || 'light', state, KEY]
+  );
 }
 
-const state = page => page.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY);
+const state = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
 
 test('adds an item and keeps a typed count', async ({ page }) => {
   await seed(page, { items: [], shifts: [], draft: null });
@@ -64,7 +92,7 @@ test('adds an item and keeps a typed count', async ({ page }) => {
   await page.click('#addItemBtn');
   await expect(page.locator('.irow')).toHaveCount(1);
   let st = await state(page);
-  expect(st.items.map(i => i.name)).toEqual(['صنف تجربة']);
+  expect(st.items.map((i) => i.name)).toEqual(['صنف تجربة']);
 
   await page.click('nav.tabs button[data-screen="home"]');
   await page.click('#startBtn');
@@ -79,7 +107,14 @@ test('adds an item and keeps a typed count', async ({ page }) => {
 });
 
 test('count-leave: سيبها keeps the typed numbers', async ({ page }) => {
-  await seed(page, { items: ITEMS, shifts: [], draft: draft({ typed: { i1: true }, lines: Object.assign(lines(0), { i1: { open: 7, added: 0, close: '' } }) }) });
+  await seed(page, {
+    items: ITEMS,
+    shifts: [],
+    draft: draft({
+      typed: { i1: true },
+      lines: Object.assign(lines(0), { i1: { open: 7, added: 0, close: '' } }),
+    }),
+  });
   await page.goto('/');
   await page.click('#resumeBtn');
   await page.locator('#openList .srow[data-id="i1"] input.cq').fill('7');
@@ -101,7 +136,14 @@ test('count-leave: سيبها keeps the typed numbers', async ({ page }) => {
 });
 
 test('count-leave: امسحها clears them', async ({ page }) => {
-  await seed(page, { items: ITEMS, shifts: [], draft: draft({ typed: { i1: true }, lines: Object.assign(lines(0), { i1: { open: 7, added: 0, close: '' } }) }) });
+  await seed(page, {
+    items: ITEMS,
+    shifts: [],
+    draft: draft({
+      typed: { i1: true },
+      lines: Object.assign(lines(0), { i1: { open: 7, added: 0, close: '' } }),
+    }),
+  });
   await page.goto('/');
   await page.click('#resumeBtn');
   await page.locator('#openList .srow[data-id="i1"] input.cq').fill('7');
@@ -155,9 +197,9 @@ test('ending a shift asks twice and stores the sheet', async ({ page }) => {
   const st = await state(page);
   expect(st.shifts.length).toBe(1);
   const saved = st.shifts[0];
-  expect(saved.lines.find(l => l.itemId === 'i1').sold).toBe(3);
-  expect(saved.lines.find(l => l.itemId === 'i2').sold).toBe(1);
-  expect(saved.lines.find(l => l.itemId === 'i3').filled).toBe(false);
+  expect(saved.lines.find((l) => l.itemId === 'i1').sold).toBe(3);
+  expect(saved.lines.find((l) => l.itemId === 'i2').sold).toBe(1);
+  expect(saved.lines.find((l) => l.itemId === 'i3').filled).toBe(false);
   await expect(page.locator('#s-shift')).toBeVisible();
 });
 
@@ -169,10 +211,14 @@ test('deleting a shift asks first, in the delete colour', async ({ page }) => {
   await page.click('#delBtn');
 
   await expect(page.locator('#dlg')).toBeVisible();
-  await expect(page.locator('#dlgMsg')).toHaveText('تمسح وردية 26 ديسمبر 2026 (مسائية)؟ مش هينرجع تاني.');
-  expect(await page.locator('#dlgOk').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(173, 53, 45)');
+  await expect(page.locator('#dlgMsg')).toHaveText(
+    'تمسح وردية 26 ديسمبر 2026 (مسائية)؟ مش هينرجع تاني.'
+  );
+  expect(await page.locator('#dlgOk').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+    'rgb(173, 53, 45)'
+  );
   // the outlined answer has an edge you can see, not the old hairline
-  const edge = await page.locator('#dlgNo').evaluate(el => getComputedStyle(el).borderTopColor);
+  const edge = await page.locator('#dlgNo').evaluate((el) => getComputedStyle(el).borderTopColor);
   expect(edge).toBe('rgb(125, 143, 138)');
 
   await page.click('#dlgOk');
@@ -186,7 +232,11 @@ test('a notice is a one-button alertdialog', async ({ page }) => {
   await seed(page, { items: ITEMS, shifts: [savedShift('s1')], draft: draft({}) });
   await page.goto('/');
   await page.click('nav.tabs button[data-screen="shifts"]');
-  await page.evaluate(() => { document.querySelectorAll('details').forEach(d => { d.open = true; }); });
+  await page.evaluate(() => {
+    document.querySelectorAll('details').forEach((d) => {
+      d.open = true;
+    });
+  });
   await page.fill('#restoreText', 'مش نسخة');
   await page.click('#restoreTextBtn');
 
@@ -226,19 +276,29 @@ test('a write from a second tab waits for the open dialog', async ({ page, conte
   await other.goto('/');
 
   await page.click('nav.tabs button[data-screen="shifts"]');
-  await page.evaluate(() => { document.querySelectorAll('details').forEach(d => { d.open = true; }); });
+  await page.evaluate(() => {
+    document.querySelectorAll('details').forEach((d) => {
+      d.open = true;
+    });
+  });
   await page.fill('#restoreText', 'x');
   await page.click('#restoreTextBtn');
   await expect(page.locator('#dlg')).toBeVisible();
   const before = await page.locator('.shiftrow[data-id]').count();
   expect(before).toBe(1);
 
-  await other.evaluate(k => {
+  await other.evaluate((k) => {
     const st = JSON.parse(localStorage.getItem(k));
     st.shifts.push({
-      id: 's9', date: '2026-12-24', type: 'صباحية',
-      startedAt: '2026-12-24T06:00:00.000Z', finishedAt: '2026-12-24T14:00:00.000Z', savedAt: '2026-12-24T14:00:00.000Z',
-      lines: [], totals: { qty: 0, money: 0, counted: 0 }, noPrices: false,
+      id: 's9',
+      date: '2026-12-24',
+      type: 'صباحية',
+      startedAt: '2026-12-24T06:00:00.000Z',
+      finishedAt: '2026-12-24T14:00:00.000Z',
+      savedAt: '2026-12-24T14:00:00.000Z',
+      lines: [],
+      totals: { qty: 0, money: 0, counted: 0 },
+      noPrices: false,
     });
     localStorage.setItem(k, JSON.stringify(st));
   }, KEY);
@@ -250,5 +310,5 @@ test('a write from a second tab waits for the open dialog', async ({ page, conte
   await page.waitForTimeout(800);
   expect(await page.locator('.shiftrow[data-id]').count()).toBe(before + 1);
   const st = await state(page);
-  expect(st.shifts.map(s => s.id)).toContain('s9');
+  expect(st.shifts.map((s) => s.id)).toContain('s9');
 });

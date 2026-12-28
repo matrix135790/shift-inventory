@@ -6,9 +6,12 @@
   "scripts": {
     "start": "node serve.js",
     "test": "playwright test",
-    "secrets": "gitleaks detect --source . --config .gitleaks.toml --redact --verbose"
+    "secrets": "gitleaks detect --source . --config .gitleaks.toml --redact --verbose",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "@playwright/test": "1.66.1"
+    "@playwright/test": "1.66.1",
+    "prettier": "3.10.3"
   }
 }
