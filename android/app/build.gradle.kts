@@ -37,8 +37,8 @@ android {
         targetSdk = 35
         // Google Play refuses a bundle whose versionCode has already been uploaded, so this number
         // goes up by one for every release.
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     signingConfigs {
@@ -54,7 +54,15 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: the release build is shrunk and obfuscated. Most of what it removes is the part of
+            // the crash reporter this app never calls, which is the largest thing in the APK; the
+            // rules in proguard-rules.pro keep the app's own names readable in a crash report.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             if (hasReleaseKey) {
                 signingConfig = signingConfigs.getByName("release")
             }
