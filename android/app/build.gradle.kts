@@ -3,6 +3,19 @@ plugins {
     id("com.github.triplet.play")
 }
 
+// The app is one page served from GitHub Pages, and that page is packed into the APK as well: the
+// wrapper opens the live copy when the network answers and this one when it does not, so the app
+// opens with no network at all. Copying the page in at build time keeps a single source for it, so
+// the packed copy can never drift from the site's.
+val packedSite = layout.buildDirectory.dir("generated/packedSite")
+val packSite by tasks.registering(Copy::class) {
+    from(rootProject.file("../index.html"))
+    from(rootProject.file("../manifest.webmanifest"))
+    from(rootProject.file("../icon-192.png"))
+    from(rootProject.file("../icon-512.png"))
+    into(packedSite)
+}
+
 // The release build is signed only when CI supplies a keystore. Without those variables the bundle
 // is built unsigned, so a fork or a machine without the key still builds.
 val releaseKeystore = System.getenv("KEYSTORE_PATH")
@@ -52,14 +65,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    sourceSets.getByName("main").assets.srcDir(packedSite)
 }
 
-// Gradle Play Publisher reads this block only when a publishing task runs. The service account is
-// never in the repository: CI writes it to this path from a repository secret when one exists.
-play {
-    serviceAccountCredentials.set(
-        file(System.getenv("PLAY_SERVICE_ACCOUNT_JSON") ?: "play-service-account.json")
-    )
-    track.set("internal")
-    defaultToAppBundles.set(true)
-}
+tasks.named("preBuild").configure { dependsOn(packSite) }
