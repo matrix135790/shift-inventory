@@ -1,0 +1,22 @@
+name: docker-smoke
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/docker-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    name: Run a container
+    runs-on: ubuntu-latest
+    steps:
+      - name: Docker engine is there
+        run: docker version
+      - name: Run hello-world and prove it ran
+        run: |
+          docker run --rm hello-world | tee /tmp/hello.txt
+          grep -q "Hello from Docker" /tmp/hello.txt
