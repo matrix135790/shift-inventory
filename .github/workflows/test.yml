@@ -16,6 +16,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Check formatting
+        run: npm run format:check
       - name: Run ESLint
         run: npm run lint
   html:
