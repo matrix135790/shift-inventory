@@ -4,14 +4,26 @@ name: release
 # than on the machine the project is built on. The signing key and the Play service account are
 # repository secrets, never files in the repository. Without the signing key the bundle is built
 # unsigned and the APK step is skipped; without the service account the publishing lane is inert.
+#
+# Three free ways out of this workflow, none of which needs Google Play or a paid account:
+#   - every run keeps the signed APK as a downloadable artifact for 90 days;
+#   - pushing a tag such as v1.0.0 publishes that APK as a GitHub release, a permanent link;
+#   - with the Firebase service account set, the same APK goes to App Distribution, where testers
+#     install it by link and get an update notification without Play.
 
 on:
   push:
     branches: [main]
     paths: ['Gemfile', 'fastlane/**', 'android/**', '.github/workflows/release.yml']
+    tags: ['v*']
   pull_request:
     paths: ['Gemfile', 'fastlane/**', 'android/**', '.github/workflows/release.yml']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Publish this run as a GitHub release under this tag, e.g. v1.0.0. Leave empty to build only.'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -109,3 +121,91 @@ jobs:
           name: shift-inventory-apk
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+  github-release:
+    name: GitHub release
+    needs: android
+    # Only a tag push or a dispatch that names a tag publishes. An ordinary build stops at the
+    # artifact above, so the release list stays a list of versions rather than a list of commits.
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch the signed APK
+        uses: actions/download-artifact@v4
+        with:
+          name: shift-inventory-apk
+          path: apk
+
+      - name: Publish the APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          version="${INPUT_TAG:-${GITHUB_REF_NAME}}"
+          apk="shift-inventory-${version}.apk"
+          cp apk/app-release.apk "$apk"
+
+          # The APK must carry the same certificate the store build does, so a later version
+          # installs over this one instead of being refused.
+          keytool -printcert -jarfile "$apk" | head -5
+
+          notes=$(sed 's/^ *//' <<'NOTES'
+          نسخة الأندرويد الموقّعة من جرد الوردية.
+
+          **التركيب:** نزّل ملف الـ APK من الأسفل وافتحه على التليفون. أول مرة بيسألك تسمح بالتركيب من خارج المتجر، وافق مرة واحدة. الملف موقّع بنفس المفتاح كل مرة، فأي نسخة جديدة تتركب فوق القديمة وبياناتك تفضل زي ما هي.
+
+          **قبل أول استخدام:** بيانات التطبيق منفصلة عن بيانات المتصفح. لو عندك بيانات في المتصفح، اعمل باك أب منه واستوردها في التطبيق.
+          NOTES
+          )
+
+          if gh release view "$version" > /dev/null 2>&1; then
+            gh release upload "$version" "$apk" --clobber
+          else
+            gh release create "$version" "$apk" \
+              --title "جرد الوردية ${version}" \
+              --notes "$notes"
+          fi
+
+  app-distribution:
+    name: Firebase App Distribution
+    needs: android
+    # A tester build goes out on a tag or a dispatch, the same moments a release does. Without the
+    # Firebase service account the job reports that and stops: nothing here can spend money.
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check the Firebase credentials
+        id: credentials
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "No Firebase service account in this repository's secrets: no tester build is sent."
+            exit 0
+          fi
+          echo "present=true" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch the signed APK
+        if: steps.credentials.outputs.present == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: shift-inventory-apk
+          path: apk
+
+      - name: Send the build to the testers
+        if: steps.credentials.outputs.present == 'true'
+        uses: wzieba/Firebase-Distribution-Github-Action@bd494989dd4bec0343f78adee87fe66e48279ad6 # v1.7.1
+        with:
+          appId: ${{ secrets.FIREBASE_APP_ID }}
+          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          groups: testers
+          file: apk/app-release.apk
+          releaseNotes: نسخة تجريبية من جرد الوردية. التطبيق موقّع ومستقل عن المتصفح، فأي تحديث يتركب فوق القديمة وبياناتك تفضل زي ما هي.
