@@ -1,0 +1,1 @@
+Count cigarettes per shift; sales and money are worked out for you.
