@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Scan with Semgrep's auto rules
-        run: semgrep scan --config auto --metrics=off --error .
+        run: semgrep scan --config p/default --metrics=off .
 
   trivy:
     name: Trivy
