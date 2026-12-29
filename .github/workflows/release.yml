@@ -14,10 +14,24 @@ name: release
 on:
   push:
     branches: [main]
-    paths: ['Gemfile', 'fastlane/**', 'android/**', '.github/workflows/release.yml', '.github/scripts/**']
+    paths:
+      [
+        'Gemfile',
+        'fastlane/**',
+        'android/**',
+        '.github/workflows/release.yml',
+        '.github/scripts/**',
+      ]
     tags: ['v*']
   pull_request:
-    paths: ['Gemfile', 'fastlane/**', 'android/**', '.github/workflows/release.yml', '.github/scripts/**']
+    paths:
+      [
+        'Gemfile',
+        'fastlane/**',
+        'android/**',
+        '.github/workflows/release.yml',
+        '.github/scripts/**',
+      ]
   workflow_dispatch:
     inputs:
       tag:
