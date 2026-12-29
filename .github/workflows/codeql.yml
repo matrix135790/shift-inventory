@@ -1,0 +1,66 @@
+name: codeql
+
+# CodeQL reads the code the way a compiler does, so it finds the paths an attacker could take:
+# a value that reaches the page unescaped, a secret written into a file. It is free on a public
+# repository and needs no account of its own. The findings land in the repository's Security tab
+# under "Code scanning", and a pull request shows its new findings inline.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Weekly, so a newly published query still runs over code that has not changed.
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze ${{ matrix.language }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      security-events: write
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The app itself: the page, its scripts and the build script.
+          - language: javascript-typescript
+            build-mode: none
+          # The Android wrapper around the page.
+          - language: java-kotlin
+            build-mode: manual
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: github/codeql-action/init@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      - name: Set up Java
+        if: matrix.build-mode == 'manual'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        if: matrix.build-mode == 'manual'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build the Android wrapper
+        if: matrix.build-mode == 'manual'
+        working-directory: android
+        run: gradle :app:assembleDebug --console=plain
+
+      - uses: github/codeql-action/analyze@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7
