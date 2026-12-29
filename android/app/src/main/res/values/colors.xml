@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's theme colour, the same one the page and the store listing use. -->
+    <color name="splash">#0F766E</color>
+</resources>
