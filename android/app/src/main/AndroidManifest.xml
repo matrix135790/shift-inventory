@@ -20,6 +20,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The wrapper reports its own crashes and freezes to the same Sentry project the page
+             already reports to. A DSN is a public client key that ships inside every copy of an app,
+             not a secret. -->
+        <meta-data
+            android:name="io.sentry.dsn"
+            android:value="https://34bed5856c55b4b388336d52b7c1144a@o4512669981540352.ingest.us.sentry.io/4512670001790976" />
+        <meta-data
+            android:name="io.sentry.auto-init"
+            android:value="true" />
+
     </application>
 
 </manifest>
