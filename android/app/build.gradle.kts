@@ -70,3 +70,20 @@ android {
 }
 
 tasks.named("preBuild").configure { dependsOn(packSite) }
+
+dependencies {
+    // Crash reports from the wrapper itself: the page's own JavaScript errors already reach the same
+    // Sentry project from the site, and this reports the Android side, which the page cannot see.
+    // Sentry's free plan needs no billing account.
+    implementation("io.sentry:sentry-android:8.16.0")
+}
+
+// Gradle Play Publisher reads this block only when a publishing task runs. The service account is
+// never in the repository: CI writes it to this path from a repository secret when one exists.
+play {
+    serviceAccountCredentials.set(
+        file(System.getenv("PLAY_SERVICE_ACCOUNT_JSON") ?: "play-service-account.json")
+    )
+    track.set("internal")
+    defaultToAppBundles.set(true)
+}
