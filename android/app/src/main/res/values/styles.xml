@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The wrapper is one WebView, so the app has no title bar of its own: the page draws the
-         whole screen. -->
+         whole screen. The window behind the WebView is the app's own colour rather than white, so
+         the moment while the page loads looks like the app opening, not an empty screen. -->
     <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
-        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowBackground">@color/splash</item>
     </style>
 </resources>
