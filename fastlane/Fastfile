@@ -1,0 +1,33 @@
+# Fastlane runs on the GitHub Actions runner, not on the machine this project is built on: that
+# machine has no Ruby, and Fastlane is a Ruby tool. Nothing here reaches Google Play unless a Play
+# service account is set, so the CI lane runs on every change without credentials.
+
+default_platform :android
+
+ANDROID_PACKAGE = ENV.fetch('ANDROID_PACKAGE_NAME', 'eg.matrix.shiftinventory')
+PLAY_CREDENTIALS = ENV.fetch('PLAY_SERVICE_ACCOUNT_JSON', nil)
+
+platform :android do
+  desc 'Report the Fastlane setup without contacting Google Play'
+  lane :ci do
+    UI.message "fastlane #{Fastlane::VERSION} on Ruby #{RUBY_VERSION}"
+    UI.message "package #{ANDROID_PACKAGE}"
+    UI.message "Play service account: #{PLAY_CREDENTIALS ? 'present' : 'absent, the publishing lane is inert'}"
+    UI.success 'fastlane is wired up'
+  end
+
+  desc 'Upload the release bundle to the internal track'
+  lane :internal do
+    UI.user_error!('PLAY_SERVICE_ACCOUNT_JSON is not set') unless PLAY_CREDENTIALS
+
+    supply(
+      package_name: ANDROID_PACKAGE,
+      aab: '../android/app/build/outputs/bundle/release/app-release.aab',
+      json_key: PLAY_CREDENTIALS,
+      track: 'internal',
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+end
