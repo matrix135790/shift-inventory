@@ -184,9 +184,9 @@ jobs:
       - name: Check the Firebase credentials
         id: credentials
         env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
         run: |
-          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+          if [ -z "$FIREBASE_TOKEN" ]; then
             echo "present=false" >> "$GITHUB_OUTPUT"
             echo "No Firebase service account in this repository's secrets: no tester build is sent."
             exit 0
@@ -205,7 +205,7 @@ jobs:
         uses: wzieba/Firebase-Distribution-Github-Action@bd494989dd4bec0343f78adee87fe66e48279ad6 # v1.7.1
         with:
           appId: ${{ secrets.FIREBASE_APP_ID }}
-          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          groups: testers
+          token: ${{ secrets.FIREBASE_TOKEN }}
+          testers: matrix135790.m@gmail.com
           file: apk/app-release.apk
           releaseNotes: نسخة تجريبية من جرد الوردية. التطبيق موقّع ومستقل عن المتصفح، فأي تحديث يتركب فوق القديمة وبياناتك تفضل زي ما هي.
