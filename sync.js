@@ -75,7 +75,7 @@
     return fetch(SB + path, { method: 'POST', headers: headers, body: JSON.stringify(body) }).then(
       function (r) {
         return r.text().then(function (t) {
-          var d = null;
+          var d;
           try {
             d = t ? JSON.parse(t) : null;
           } catch (e) {
