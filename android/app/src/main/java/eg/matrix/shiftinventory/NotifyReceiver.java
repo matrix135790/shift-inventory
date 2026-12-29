@@ -208,18 +208,21 @@ public class NotifyReceiver extends BroadcastReceiver {
             Context context, AlarmManager alarms, String action, int request) {
         Intent intent = new Intent(context, NotifyReceiver.class).setAction(action);
         PendingIntent pending =
-                PendingIntent.getBroadcast(context, request, intent, PendingIntent.FLAG_NO_CREATE);
+                PendingIntent.getBroadcast(
+                        context,
+                        request,
+                        intent,
+                        PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
         if (pending != null) {
             alarms.cancel(pending);
             pending.cancel();
         }
     }
 
+    /* Immutable on every supported version: the app is the only thing that may fill these in, and
+       Android 12 and later refuse a pending intent that does not say which it is. */
     private static int pendingFlags() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            return PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-        }
-        return PendingIntent.FLAG_UPDATE_CURRENT;
+        return PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
     }
 
     private static SharedPreferences prefs(Context context) {
