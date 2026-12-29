@@ -33,10 +33,10 @@ Firebase console:
 
 Then store three repository secrets:
 
-| Secret | Value |
-| --- | --- |
-| `FIREBASE_SERVICE_ACCOUNT` | the whole JSON file's contents |
-| `FIREBASE_APP_ID` | the app id from Project settings, like `1:1234567890:android:abcdef` |
+| Secret                     | Value                                                                |
+| -------------------------- | -------------------------------------------------------------------- |
+| `FIREBASE_SERVICE_ACCOUNT` | the whole JSON file's contents                                       |
+| `FIREBASE_APP_ID`          | the app id from Project settings, like `1:1234567890:android:abcdef` |
 
 A tag or a manual run then sends the APK to the `testers` group, and every tester gets an email and
 an in-app prompt for the next build. Without those secrets the job prints that it has nothing to
