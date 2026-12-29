@@ -319,13 +319,20 @@
             return push(local).then(function () {
               return true;
             });
-          if (S.rev && res.row.rev === S.rev) {
-            lastPushed = JSON.stringify(local);
+          /* Compare the documents themselves, never a revision counter: a change made on this
+             phone since the last push has to go up even when the row's revision looks unchanged. */
+          var remote = res.row.doc || blank();
+          var localStr = JSON.stringify(local);
+          var remoteStr = JSON.stringify(remote);
+          if (localStr === remoteStr) {
+            S.rev = res.row.rev;
+            S.at = new Date().toISOString();
+            writeRaw(SK, JSON.stringify(S));
+            lastPushed = localStr;
             return true;
           }
-          var remote = res.row.doc || blank();
           var merged = merge(local, remote);
-          if (JSON.stringify(merged) === JSON.stringify(remote)) {
+          if (JSON.stringify(merged) === remoteStr) {
             adopt(res.row);
             return true;
           }
