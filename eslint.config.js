@@ -77,6 +77,17 @@ module.exports = [
   },
 
   {
+    // The cloud-sync script the page loads next to the app: a classic script in the browser.
+    files: ['sync.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'script',
+      globals: { ...globals.browser },
+    },
+    rules: bugRules,
+  },
+
+  {
     // The service worker: a classic worker script with the worker's own globals.
     files: ['sw.js'],
     languageOptions: {
