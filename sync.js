@@ -19,9 +19,10 @@
   var VK = SK + '.verifier'; /* PKCE verifier, kept across the Google redirect */
   var RK = 'shiftInventory.sync.reloaded'; /* stops an adopt-and-reload loop */
 
-  /* Flip to true once the Google provider is configured in the Supabase project. Until then the
-     sign-in is a code sent to the account's email, which needs no extra setup. */
-  var GOOGLE_READY = false;
+  /* The Google provider is configured in the Supabase project (client "shift-inventory web" in the
+     Google Cloud project shift-inventory-519208), so one-tap sign-in is the first choice. The emailed
+     code stays as the fallback for a phone where the Google flow cannot run. */
+  var GOOGLE_READY = true;
 
   function readRaw(k) {
     try {
