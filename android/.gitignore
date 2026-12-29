@@ -1,0 +1,10 @@
+# Gradle writes its state and its output here, never in git.
+.gradle/
+build/
+local.properties
+
+# The signing key and the Play service account are secrets: they belong in the repository's secrets,
+# never in a commit.
+*.jks
+*.keystore
+play-service-account.json

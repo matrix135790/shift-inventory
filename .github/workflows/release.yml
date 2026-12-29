@@ -1,0 +1,67 @@
+name: release
+
+# Fastlane is a Ruby tool and Gradle Play Publisher needs an Android build, so both run here rather
+# than on the machine the project is built on. Nothing reaches Google Play until the signing key and
+# the Play service account exist as repository secrets; until then the jobs prove the toolchain and
+# build an unsigned bundle.
+
+on:
+  push:
+    branches: [main]
+    paths: ['Gemfile', 'fastlane/**', 'android/**', '.github/workflows/release.yml']
+  pull_request:
+    paths: ['Gemfile', 'fastlane/**', 'android/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fastlane:
+    name: Fastlane
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - name: Install Fastlane
+        run: bundle install
+
+      - name: Report the Fastlane setup
+        run: bundle exec fastlane ci
+
+  android:
+    name: Android bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Confirm the Play Publisher tasks are registered
+        working-directory: android
+        run: |
+          gradle :app:tasks --all --console=plain > tasks.txt
+          grep -q 'publishReleaseBundle' tasks.txt
+          grep -q 'publishReleaseListing' tasks.txt
+          grep -q 'bootstrap' tasks.txt
+
+      - name: Build the debug app
+        working-directory: android
+        run: gradle :app:assembleDebug --console=plain
+
+      - name: Build the release bundle
+        working-directory: android
+        run: gradle :app:bundleRelease --console=plain
