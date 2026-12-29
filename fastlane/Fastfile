@@ -6,17 +6,20 @@ default_platform :android
 
 ANDROID_PACKAGE = ENV.fetch('ANDROID_PACKAGE_NAME', 'eg.matrix.shiftinventory')
 PLAY_CREDENTIALS = ENV.fetch('PLAY_SERVICE_ACCOUNT_JSON', nil)
+METADATA_ROOT = 'metadata/android'
 
 platform :android do
   desc 'Report the Fastlane setup without contacting Google Play'
   lane :ci do
+    locales = Dir.glob("#{METADATA_ROOT}/*").select { |path| File.directory?(path) }
     UI.message "fastlane #{Fastlane::VERSION} on Ruby #{RUBY_VERSION}"
     UI.message "package #{ANDROID_PACKAGE}"
+    UI.message "store listing locales: #{locales.map { |path| File.basename(path) }.sort.join(', ')}"
     UI.message "Play service account: #{PLAY_CREDENTIALS ? 'present' : 'absent, the publishing lane is inert'}"
     UI.success 'fastlane is wired up'
   end
 
-  desc 'Upload the release bundle to the internal track'
+  desc 'Upload the release bundle and the store listing to the internal track'
   lane :internal do
     UI.user_error!('PLAY_SERVICE_ACCOUNT_JSON is not set') unless PLAY_CREDENTIALS
 
@@ -24,10 +27,7 @@ platform :android do
       package_name: ANDROID_PACKAGE,
       aab: '../android/app/build/outputs/bundle/release/app-release.aab',
       json_key: PLAY_CREDENTIALS,
-      track: 'internal',
-      skip_upload_metadata: true,
-      skip_upload_images: true,
-      skip_upload_screenshots: true
+      track: 'internal'
     )
   end
 end

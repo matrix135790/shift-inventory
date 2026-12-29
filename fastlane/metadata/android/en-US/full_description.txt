@@ -1,0 +1,28 @@
+Shift Inventory makes the cigarette count at the shop quick: open the app, type the numbers, and the money is worked out for you instead of on paper.
+
+How it works:
+1. Set the sale price for each item once, on the Items screen.
+2. Start a shift and type the opening count for every item, all on one page like the paper sheet.
+3. Type what was added during the shift.
+4. Type the end count, and the app works out what sold and the money.
+
+The shift sheet:
+- Item, opening, added, remaining, sold and money, in the same order as the paper sheet you already use.
+- Total packs sold and total money at the bottom.
+- Share the sheet as an image to WhatsApp in one tap.
+- A separate shift report with the same figures, laid out more clearly.
+
+Before it saves:
+- The app warns you about an item with stock that was not counted, a negative sale, or an item sold with no price set.
+
+Your shifts:
+- Every saved shift stays in the Shifts tab with its money.
+- A shift still open shows as Open, and you can finish it any time.
+
+Your data:
+- No account and no sign-up.
+- The numbers are stored on your phone, and the app opens without a connection after the first visit.
+- Back up to a file you can send to WhatsApp or keep, and restore from it any time.
+- Dark and light mode.
+
+Who it is for: cigarette counters, grocery and wholesale shops that count by shift.
