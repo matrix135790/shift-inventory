@@ -8,6 +8,9 @@
 // for a storeroom this build does not have, and «3 من 3 صنف» was not how Arabic counts three. All of
 // those passed the tests we had. So this test asserts the words as well as the arithmetic, and each
 // assertion below names the miss it keeps from coming back.
+//
+// The "Customer journey" job in .github/workflows/test.yml runs this file on every pull request and
+// every push to main, and the deploy gate runs it with the rest of the suite before publishing.
 const { test, expect } = require('@playwright/test');
 
 const KEY = 'shiftInventory.v2';
