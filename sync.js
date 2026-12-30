@@ -472,7 +472,16 @@
     if (!S) {
       h +=
         '<div class="note" style="margin:12px 0 0">بياناتك على التليفون ده بس. لو ضاع أو اتمسح، النسخة الاحتياطية هي اللي بتحميك. سجّل دخول بحسابك عشان تبقى على النت كمان وتلاقيها من أي تليفون.</div>';
-      if (GOOGLE_READY) h += '<button class="btn wide" id="syncGoogle">الدخول بحساب جوجل</button>';
+      if (GOOGLE_READY) {
+        h += '<button class="btn wide" id="syncGoogle">الدخول بحساب جوجل</button>';
+        h +=
+          '<div class="note tight" style="margin:6px 0 16px">ده الطريق العادي: بتدخل مرة واحدة وبيفضل داخل لوحده.</div>';
+      }
+      h +=
+        '<div class="note tight" style="margin:0 0 6px">' +
+        (GOOGLE_READY ? 'مش قادر تدخل بحساب جوجل؟ ' : '') +
+        'تقدر تدخل بلينك على إيميلك:' +
+        '</div>';
       h += '<button class="btn ghost wide" id="syncLink">الدخول بلينك على الإيميل</button>';
       h +=
         '<div id="syncLinkBox"' +
