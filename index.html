@@ -1415,8 +1415,8 @@
           </div>
         </div>
         <div class="note">
-          سعر البيع بالجنيه. اللي تغيّره هنا بيمشي على الورديات الجديدة، والورديات المحفوظة بتفضل
-          بسعرها.
+          سعر البيع بالجنيه. اللي تغيّره هنا بيمشي على الورديات الجديدة. الوردية المفتوحة والمحفوظة
+          بتفضل بسعرها اللي بدأت بيه.
         </div>
         <input
           class="search"
@@ -2059,6 +2059,9 @@
             addedAt: '',
             started: false,
             typed: { open: {}, add: {}, close: {} },
+            /* The price each item had when this shift opened. A price change afterwards belongs to
+               the next shift, not to a sheet he already counted at the old price. */
+            prices: {},
           };
         }
         function ensureDraft() {
@@ -2071,10 +2074,20 @@
           if (!state.draft.typed.open) state.draft.typed.open = {};
           if (!state.draft.typed.add) state.draft.typed.add = {};
           if (!state.draft.typed.close) state.draft.typed.close = {};
+          if (!state.draft.prices) state.draft.prices = {};
+          state.items.forEach(function (it) {
+            /* An item added in the middle of a shift keeps the price it had when it first appeared. */
+            if (!(it.id in state.draft.prices)) state.draft.prices[it.id] = num(it.sell);
+          });
           if (!state.draft.step) state.draft.step = 'open';
           if (typeof state.draft.started !== 'boolean') state.draft.started = false;
           if (!state.draft.updatedAt) state.draft.updatedAt = state.draft.startedAt || '';
           return state.draft;
+        }
+        /* The price this shift sells an item at: the one it opened with, not the one in الأصناف now. */
+        function priceOf(d, it) {
+          if (d && d.prices && it.id in d.prices) return num(d.prices[it.id]);
+          return num(it.sell);
         }
         function draftHasData() {
           var d = state.draft;
@@ -2933,7 +2946,7 @@
             countedN++;
             var sold = num(l.open) + num(l.added) - num(l.close);
             if (sold < 0) neg.push(it.name);
-            if (sold > 0 && num(it.sell) <= 0) noPrice.push(it.name);
+            if (sold > 0 && priceOf(state.draft, it) <= 0) noPrice.push(it.name);
           });
           if (!countedN) {
             toast('لسه مفيش صنف متجرد');
@@ -2979,8 +2992,8 @@
                 close: c ? num(l.close) : null,
                 sold: sold,
                 filled: c,
-                sell: num(it.sell),
-                money: c ? sold * num(it.sell) : 0,
+                sell: priceOf(d, it),
+                money: c ? sold * priceOf(d, it) : 0,
               };
             });
             var t = { qty: 0, money: 0, counted: 0 };
@@ -3316,8 +3329,8 @@
               close: c ? num(l.close) : null,
               sold: sold,
               filled: c,
-              sell: num(it.sell),
-              money: c ? sold * num(it.sell) : 0,
+              sell: priceOf(d, it),
+              money: c ? sold * priceOf(d, it) : 0,
             };
           });
           var t = { qty: 0, money: 0, counted: 0 };
@@ -4882,11 +4895,18 @@
         });
         $('itemsList').addEventListener('focusin', function (e) {
           var inp = e.target;
-          if (!inp || !inp.closest || inp.dataset.f !== 'name') return;
+          if (!inp || !inp.closest) return;
           var row = inp.closest('.irow');
           if (!row) return;
           var it = itemById(row.dataset.id);
-          if (it) nameUndo[it.id] = it.name;
+          if (!it) return;
+          if (inp.dataset.f === 'sell') {
+            /* What the field held before this visit, so the note about an open shift comes once,
+               when the price really changes, not every time the field loses focus. */
+            inp.dataset.sellWas = String(num(it.sell));
+            return;
+          }
+          if (inp.dataset.f === 'name') nameUndo[it.id] = it.name;
         });
         $('itemsList').addEventListener('change', function (e) {
           var inp = e.target;
@@ -4914,10 +4934,19 @@
           }
           if (inp.dataset.f === 'sell') {
             var pv = parsePrice(inp.value);
+            var was = inp.dataset.sellWas;
             it.sell = pv === '' ? 0 : Number(pv);
             inp.value = pv === '' ? '' : String(it.sell);
             dirtyItems[it.id] = 1;
             save();
+            delete inp.dataset.sellWas;
+            if (
+              state.draft &&
+              draftHasData() &&
+              it.sell !== priceOf(state.draft, it) &&
+              was !== String(it.sell)
+            )
+              toast('السعر ده للورديات الجديدة. الوردية المفتوحة لسه بسعرها القديم.');
           }
         });
         $('itemsList').addEventListener('click', function (e) {
