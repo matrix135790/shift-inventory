@@ -3139,7 +3139,7 @@
         }
         function reportStats(sh, isOpen) {
           var sums = repSums(sh),
-            parts = [fmtNum(sh.totals.qty) + ' علبة اتباع'];
+            parts = [fmtNum(sh.totals.qty) + ' قرايب اتباع'];
           if (sums.added > 0) parts.push(fmtNum(sums.added) + ' علبة توريد');
           parts.push(fmtNum(sh.totals.counted) + ' من ' + itemsWord(sh.lines.length));
           if (isOpen && fmtTime(sh.addedAt)) parts.push('آخر إضافة ' + fmtTime(sh.addedAt));
@@ -4824,3 +4824,4 @@
     <script src="sync.js" defer></script>
   </body>
 </html>
+
