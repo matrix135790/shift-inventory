@@ -166,19 +166,43 @@
   function sendCode(email) {
     return post('/auth/v1/otp', { email: email, create_user: true });
   }
-  function checkCode(email, token) {
-    return post('/auth/v1/verify', { type: 'email', email: email, token: token }).then(
-      function (r) {
-        if (r.ok && r.data.access_token) {
-          setSession(r.data);
-          render();
-          return syncNow().then(function () {
-            return true;
-          });
-        }
-        return false;
-      }
-    );
+  /* One claim out of a signed-in token, without verifying it: the server checks the token on every
+     call, so this only fills in the address and the id the card shows. */
+  function claim(token, name) {
+    try {
+      var part = String(token).split('.')[1] || '';
+      var b = part.replace(/-/g, '+').replace(/_/g, '/');
+      while (b.length % 4) b += '=';
+      return JSON.parse(atob(b))[name] || '';
+    } catch (e) {
+      return '';
+    }
+  }
+  /* The link in the email comes back with the session in the address fragment (#access_token=…),
+     which is all this needs to sign the phone in. Nothing is typed and no code is checked. */
+  function finishEmailLink() {
+    var raw = String(location.hash || '').replace(/^#/, '');
+    if (!raw) return false;
+    var p = new URLSearchParams(raw);
+    var access = p.get('access_token');
+    if (!access) {
+      if (p.get('error') || p.get('error_description'))
+        toast('اللينك مش شغال أو انتهى. اطلب لينك جديد.');
+      return false;
+    }
+    setSession({
+      access_token: access,
+      refresh_token: p.get('refresh_token') || '',
+      expires_in: Number(p.get('expires_in') || 3600),
+      user: { id: claim(access, 'sub'), email: claim(access, 'email') },
+    });
+    try {
+      history.replaceState(history.state, '', location.pathname + location.search);
+    } catch (e) {}
+    render();
+    syncNow();
+    toast('دخلت. البيانات بقت على النت كمان.');
+    return true;
   }
 
   /* ---------- the document ---------- */
@@ -272,10 +296,11 @@
   var busy = false,
     lastPushed = null,
     lastMsg = '',
-    /* The email box stays open across a re-render, and the address the code went to is kept so the
-       code is always checked against the address it was sent to. */
-    codeOpen = false,
-    codeEmail = '';
+    /* The email box stays open across a re-render, and the address the link went to is kept so the
+       card can say where to look for it. */
+    linkOpen = false,
+    linkEmail = '',
+    linkSent = false;
 
   function adopt(row) {
     var str = JSON.stringify(row.doc || blank());
@@ -426,7 +451,7 @@
     );
   }
 
-  /* The code goes to the address the person typed, never to one written into this file. The field is
+  /* The link goes to the address the person typed, never to one written into this file. The field is
      read as it is, so an emptied field asks for an address instead of quietly reusing the last one. */
   function fieldEmail() {
     var el = document.getElementById('syncEmailInput');
@@ -443,18 +468,22 @@
       h +=
         '<div class="note" style="margin:12px 0 0">بياناتك على التليفون ده بس. لو ضاع أو اتمسح، الباك أب هو اللي بيحميك. سجّل دخول بحسابك عشان تبقى على النت كمان وتلاقيها من أي تليفون.</div>';
       if (GOOGLE_READY) h += '<button class="btn wide" id="syncGoogle">الدخول بحساب جوجل</button>';
-      h += '<button class="btn ghost wide" id="syncCode">الدخول بكود على الإيميل</button>';
+      h += '<button class="btn ghost wide" id="syncLink">الدخول بلينك على الإيميل</button>';
       h +=
-        '<div id="syncCodeBox"' +
-        (codeOpen ? '' : ' hidden') +
+        '<div id="syncLinkBox"' +
+        (linkOpen ? '' : ' hidden') +
         '>' +
-        '<div class="note tight" style="margin-top:10px">اكتب إيميلك، وهنبعت عليه كود. بعد ما يوصلك اكتبه هنا.</div>' +
+        '<div class="note tight" style="margin-top:10px">اكتب إيميلك وهنبعت عليه لينك. تفتح اللينك من التليفون ده، والبرنامج يدخلك لوحده — مفيش كود تكتبه.</div>' +
         '<input type="email" id="syncEmailInput" inputmode="email" autocomplete="email" placeholder="الإيميل" aria-label="الإيميل" value="' +
-        esc(codeEmail) +
+        esc(linkEmail) +
         '" style="width:100%;padding:12px;border-radius:10px;margin:8px 0">' +
-        '<button class="btn wide" id="syncCodeSend">ابعت الكود</button>' +
-        '<input type="text" id="syncCodeInput" inputmode="numeric" autocomplete="one-time-code" placeholder="الكود" aria-label="كود الدخول" style="width:100%;padding:12px;border-radius:10px;margin:8px 0">' +
-        '<button class="btn wide" id="syncCodeGo">دخول</button></div>';
+        '<button class="btn wide" id="syncLinkSend">ابعت اللينك</button>' +
+        (linkSent
+          ? '<div class="note tight" id="syncLinkSent">بعتنا لينك على ' +
+            esc(linkEmail) +
+            '. افتحه من التليفون ده وهتدخل. لو مش لاقيه، بص في السبام.</div>'
+          : '') +
+        '</div>';
     } else {
       h +=
         '<div class="note" style="margin:12px 0 0">متزامن مع <b>' +
@@ -484,16 +513,16 @@
       g.addEventListener('click', function () {
         startGoogle();
       });
-    var c = document.getElementById('syncCode');
-    if (c)
-      c.addEventListener('click', function () {
-        codeOpen = true;
-        var box = document.getElementById('syncCodeBox');
+    var l = document.getElementById('syncLink');
+    if (l)
+      l.addEventListener('click', function () {
+        linkOpen = true;
+        var box = document.getElementById('syncLinkBox');
         if (box) box.hidden = false;
         var f = document.getElementById('syncEmailInput');
         if (f) f.focus();
       });
-    var send = document.getElementById('syncCodeSend');
+    var send = document.getElementById('syncLinkSend');
     if (send)
       send.addEventListener('click', function () {
         var email = fieldEmail();
@@ -506,42 +535,17 @@
           .then(function (r) {
             send.disabled = false;
             if (!r.ok) {
-              toast('مش قادر أبعت الكود دلوقتي. جرّب تاني بعد شوية.');
+              toast('مش قادر أبعت اللينك دلوقتي. جرّب تاني بعد شوية.');
               return;
             }
-            /* Only an address that actually received a code can be the one the code is checked
-               against, so the send is what sets it. */
-            codeEmail = email;
-            codeOpen = true;
-            var box = document.getElementById('syncCodeBox');
-            if (box) box.hidden = false;
-            toast('بعتنا الكود على ' + email);
-            var f = document.getElementById('syncCodeInput');
-            if (f) f.focus();
+            linkEmail = email;
+            linkSent = true;
+            linkOpen = true;
+            render();
+            toast('بعتنا اللينك على ' + email);
           })
           .catch(function () {
             send.disabled = false;
-            toast('مفيش نت أو السيرفر مش رادّ. جرّب تاني.');
-          });
-      });
-    var go = document.getElementById('syncCodeGo');
-    if (go)
-      go.addEventListener('click', function () {
-        var code = (document.getElementById('syncCodeInput') || {}).value || '';
-        code = code.trim();
-        if (!code) return;
-        if (!codeEmail) {
-          toast('اطلب كود الأول: اكتب إيميلك واضغط ابعت الكود.');
-          return;
-        }
-        go.disabled = true;
-        checkCode(codeEmail, code)
-          .then(function (ok) {
-            go.disabled = false;
-            if (!ok) toast('الكود مش صح أو انتهى. اطلب كود جديد.');
-          })
-          .catch(function () {
-            go.disabled = false;
             toast('مفيش نت أو السيرفر مش رادّ. جرّب تاني.');
           });
       });
@@ -575,6 +579,7 @@
 
   function boot() {
     finishRedirect();
+    finishEmailLink();
     placeCard();
     new MutationObserver(function () {
       placeCard();
