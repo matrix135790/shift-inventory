@@ -2861,8 +2861,7 @@
           }
           g.fillStyle = '#10201d';
           g.font = '700 32px ' + F;
-          var summary =
-            fmtNum(sh.totals.qty) + ' علبة مباعة   ·   ' + itemsWord(sh.totals.counted);
+          var summary = fmtNum(sh.totals.qty) + ' علبة مباعة   ·   ' + itemsWord(sh.totals.counted);
           g.fillText(summary, W - pad, 412);
           var worked = workedFor(sh);
           if (worked) {
