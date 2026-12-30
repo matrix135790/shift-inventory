@@ -164,7 +164,13 @@
     );
   }
   function sendCode(email) {
-    return post('/auth/v1/otp', { email: email, create_user: true });
+    /* The link has to come back to this page. The project's Site URL is one address for the whole
+       project, so the request names the page it was made from and the email returns here. */
+    return post('/auth/v1/otp', {
+      email: email,
+      create_user: true,
+      email_redirect_to: location.origin + location.pathname,
+    });
   }
   /* One claim out of a signed-in token, without verifying it: the server checks the token on every
      call, so this only fills in the address and the id the card shows. */
