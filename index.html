@@ -2131,7 +2131,10 @@
               '<div class="card"><div class="kick">آخر وردية</div>' +
               '<div class="row"><div class="h2">' +
               fmtDate(last.date) +
-              (last.startedAt ? ' · ' + fmtTime(last.startedAt) : '') +
+              (last.startedAt ? ' · من ' + fmtTime(last.startedAt) : '') +
+              (last.finishedAt || last.savedAt
+                ? ' لـ ' + fmtTime(last.finishedAt || last.savedAt)
+                : '') +
               '</div><div class="spacer"></div>' +
               '<div class="rmoney pos">' +
               fmtNum(last.totals.money) +
@@ -2229,7 +2232,7 @@
               last
                 ? 'الأرقام جاهزة من آخر وردية (<b>' +
                     fmtDayMonth(last.date) +
-                    ' · ' +
+                    ' · قفلت ' +
                     fmtTime(last.finishedAt || last.savedAt) +
                     '</b>)'
                 : 'دي أول وردية. اكتب عدد العلب اللي في الرف.'
@@ -2581,13 +2584,11 @@
             (meta ? '<div class="cardmeta">' + meta + '</div>' : '') +
             '</div>';
           h += '<button type="button" class="btn small wide" id="repBtn">تقرير الوردية</button>';
-          h +=
-            '<button type="button" class="btn ghost small wide ledger-share" id="shareSheetBtn">شارك ورقة الوردية</button>';
           h += ledgerHTML(ledgerData(sh.lines, sh.noPrices));
           h +=
             '<div class="row" style="gap:10px;margin:14px 0">' +
-            '<button class="btn small" id="shareBtn" style="flex:1">شارك تقرير البيع</button>' +
-            '<button class="btn small danger" id="delBtn" style="flex:1">مسح الوردية</button>' +
+            '<button class="btn small" id="shareBtn" style="flex:1">شارك تقرير الفلوس</button>' +
+            '<button class="btn ghost small" id="shareSheetBtn" style="flex:1">شارك ورقة الوردية</button>' +
             '</div>' +
             '<div class="note tight">المشاركة بتفتح قايمة التليفون، وواتساب أول واحد فيها — تختاره والصورة راكبة، وتدوس إرسال.</div>';
           box.innerHTML = h;
@@ -3225,7 +3226,7 @@
               : 'الوردية مقفولة ومحفوظة في «الورديات».') +
             '</div>';
           box.innerHTML = h;
-          setBar([{ id: 'barShareRep', label: 'شارك التقرير', on: shareReport }]);
+          setBar([{ id: 'barShareRep', label: 'شارك تقرير الوردية', on: shareReport }]);
         }
         /* The report as one image: same sheet as the mockup, with an open/closed strip on top. */
         function reportSheetCanvas(sh, isOpen) {
