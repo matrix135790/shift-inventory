@@ -3161,7 +3161,7 @@
             h +=
               '<div class="rep-arow"><div class="nm">' +
               esc(r.name) +
-              '<span>قرص = ' +
+              '<span>' +
               fmtNum(r.added) +
               ' علبة</span></div>' +
               '<div class="pl">+' +
@@ -3169,12 +3169,12 @@
               '</div></div>';
           });
           h +=
-            '<div class="rep-foot">' +
-            fmtNum(rows.length) +
-            (rows.length === 1 ? ' قرص' : ' قرايب') +
-            ' = ' +
+            '<div class="rep-foot">إجمالي ' +
             fmtNum(total) +
-            ' علبة دخلوا في خانة الإضافة.</div>';
+            ' علبة على ' +
+            fmtNum(rows.length) +
+            (rows.length === 1 ? ' صنف' : ' أصناف') +
+            ' في خانة الإضافة.</div>';
           return h + '</div>';
         }
         function renderReport() {
@@ -3352,25 +3352,16 @@
                 g.stroke();
               }
               text(a.name, right, ry - 9, 800, 28, ink, 'right', 'rtl', 420);
-              text(
-                'قرص = ' + fmtNum(a.added) + ' علبة',
-                right,
-                ry + 18,
-                600,
-                23,
-                muted,
-                'right',
-                'rtl',
-                420
-              );
+              text(fmtNum(a.added) + ' علبة', right, ry + 18, 600, 23, muted, 'right', 'rtl', 420);
               text('+' + fmtNum(a.added), inset + 40, ry, 800, 30, green, 'left', 'ltr', 120);
             });
             text(
-              fmtNum(adds.length) +
-                (adds.length === 1 ? ' قرص' : ' قرايب') +
-                ' = ' +
+              'إجمالي ' +
                 fmtNum(sums.added) +
-                ' علبة دخلوا في خانة الإضافة.',
+                ' علبة على ' +
+                fmtNum(adds.length) +
+                (adds.length === 1 ? ' صنف' : ' أصناف') +
+                ' في خانة الإضافة.',
               W / 2,
               cy + addH - 26,
               600,
