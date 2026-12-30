@@ -471,7 +471,7 @@
     h += '<div class="backup-panel">';
     if (!S) {
       h +=
-        '<div class="note" style="margin:12px 0 0">بياناتك على التليفون ده بس. لو ضاع أو اتمسح، الباك أب هو اللي بيحميك. سجّل دخول بحسابك عشان تبقى على النت كمان وتلاقيها من أي تليفون.</div>';
+        '<div class="note" style="margin:12px 0 0">بياناتك على التليفون ده بس. لو ضاع أو اتمسح، النسخة الاحتياطية هي اللي بتحميك. سجّل دخول بحسابك عشان تبقى على النت كمان وتلاقيها من أي تليفون.</div>';
       if (GOOGLE_READY) h += '<button class="btn wide" id="syncGoogle">الدخول بحساب جوجل</button>';
       h += '<button class="btn ghost wide" id="syncLink">الدخول بلينك على الإيميل</button>';
       h +=
