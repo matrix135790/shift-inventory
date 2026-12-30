@@ -401,6 +401,21 @@
         margin: 0;
         white-space: nowrap;
       }
+      .miss-strip {
+        border: 1px solid var(--line);
+        background: var(--warn-bg, #fff8e6);
+        border-radius: 13px;
+        padding: 12px 14px;
+        margin: 10px 0;
+      }
+      .miss-head {
+        font-weight: 700;
+        font-size: 14px;
+      }
+      .miss-strip .warn-items {
+        max-height: 132px;
+        overflow: auto;
+      }
       .warn-items {
         display: flex;
         flex-wrap: wrap;
@@ -1364,6 +1379,7 @@
 
       <section id="s-close" hidden>
         <div class="note tight">اكتب اللي عدّيته في آخر الوردية. الحالي ظاهر جنب كل صنف.</div>
+        <div class="miss-strip" id="closeMissing" hidden></div>
         <input
           class="search slim"
           id="closeSearch"
@@ -2328,6 +2344,7 @@
           }
           var q = kind === 'open' ? qOpen : kind === 'add' ? qAdd : qClose;
           $('s-' + kind).querySelector('.list').innerHTML = rowsHTML(kind, q);
+          if (kind === 'close') renderMissing();
           setSub(subFor(kind));
         }
         function sheetStats(kind) {
@@ -4639,6 +4656,61 @@
         $('closeSearch').addEventListener('input', function () {
           qClose = this.value;
           $('closeList').innerHTML = rowsHTML('close', qClose);
+        });
+
+        /* The items still uncounted, as names he can tap instead of hunting down a long list. */
+        function renderMissing() {
+          var box = $('closeMissing');
+          if (!box) return;
+          var list = [];
+          state.items.forEach(function (it) {
+            if (it.hidden) return;
+            var l = lineOf(it.id);
+            if (!counted(l) && num(l.open) + num(l.added) > 0)
+              list.push({ id: it.id, name: it.name });
+          });
+          if (!list.length) {
+            box.hidden = true;
+            box.innerHTML = '';
+            return;
+          }
+          box.hidden = false;
+          box.innerHTML =
+            '<div class="miss-head">' +
+            fmtNum(list.length) +
+            ' صنف لسه ما اتجردش — دوس على الصنف عشان تحسبه.</div>' +
+            '<div class="warn-items">' +
+            list
+              .map(function (u) {
+                return (
+                  '<button type="button" class="warn-item" data-id="' +
+                  esc(u.id) +
+                  '">' +
+                  esc(u.name) +
+                  '</button>'
+                );
+              })
+              .join('') +
+            '</div>';
+          Array.prototype.forEach.call(box.querySelectorAll('.warn-item'), function (b) {
+            b.addEventListener('click', function () {
+              var row = document.querySelector(
+                '#closeList .srow[data-id="' + b.getAttribute('data-id') + '"]'
+              );
+              if (!row) return;
+              row.scrollIntoView({ block: 'center' });
+              var inp = row.querySelector('input');
+              if (inp) {
+                try {
+                  inp.focus();
+                } catch (e) {}
+              }
+            });
+          });
+        }
+        document.addEventListener('input', function (e) {
+          var t = e.target;
+          if (t && t.closest && t.closest('#closeList') && !$('s-close').hidden) renderMissing();
         });
 
         /* An item added while a shift is open belongs to that shift at once, without leaving it. */
