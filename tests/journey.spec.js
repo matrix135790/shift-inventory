@@ -43,6 +43,10 @@ const WORDS = {
   itemsPlural: 'أصناف', // «3 من 3 صنف» is wrong; three items are «أصناف»
 };
 
+// The app writes every number with its thousands separator, so the test compares the text a shop
+// owner actually sees. Stripping the punctuation would let 1,120 and 11.20 pass as the same number.
+const fmt = (n) => n.toLocaleString('en-US');
+
 const state = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
 const rowNamed = (page, list, name) =>
   page.locator(`#${list} .srow`).filter({ hasText: name }).first();
@@ -182,24 +186,18 @@ test('a shop owner opens the app, counts a shift and reads the report', async ({
   const totalsHeader = await totalsRow.locator('th').first().innerText();
   expect(totalsHeader).toContain(WORDS.moneyRow);
   const totalsCells = await totalsRow.locator('td').allInnerTexts();
-  expect(totalsCells.map((v) => v.replace(/[^\d]/g, ''))).toEqual([
-    '2275',
-    '930',
-    '1825',
-    String(TOTAL.money),
-    String(TOTAL.money),
-  ]);
+  expect(totalsCells).toEqual([fmt(2275), fmt(930), fmt(1825), fmt(TOTAL.money), fmt(TOTAL.money)]);
 
   // Every item's own line, with the numbers he worked out on paper.
   for (const it of SHEET) {
     const line = report.locator('table.ledger tbody tr').filter({ hasText: it.name });
     const cells = await line.locator('td').allInnerTexts();
-    expect(cells.map((v) => v.replace(/[^\d]/g, ''))).toEqual([
-      String(it.open),
-      String(it.added),
-      String(it.close),
+    expect(cells).toEqual([
+      String(Number(it.open)),
+      String(Number(it.added)),
+      String(Number(it.close)),
       String(it.sold),
-      String(it.money),
+      fmt(it.money),
     ]);
   }
 
