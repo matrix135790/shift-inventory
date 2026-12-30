@@ -1417,49 +1417,6 @@
           BKEY = 'shiftInventory.v2.bak',
           OLDKEY = 'shiftInventory.v1',
           TKEY = 'shiftInventory.theme';
-        var NAMES = [
-          'كليوباترا',
-          'بوكس',
-          'ال ام أحمر',
-          'ال ام ازرق',
-          'ال ام أبيض',
-          'ال ام توت',
-          'وينستون أحمر',
-          'وينستون أزرق',
-          'وينستون توت',
-          'كابتن بالك أحمر قديم',
-          'كابتن بالك أزرق قديم',
-          'كابتن بالك أحمر جديد',
-          'كاريال أحمر',
-          'كاريال أزرق',
-          'اي بي عادية',
-          'اي بي سوبر',
-          'اتش بي',
-          'تارجت أحمر',
-          'شمالن أحمر',
-          'شمالن أزرق',
-          'مانشيستر سلفر',
-          'مانشيستر أحمر',
-          'مانشيستر خط أحمر',
-          'مانشيستر خط أزرق',
-          'كومباكت جولد',
-          'كومباكت أسود',
-          'كومباكت أزرق',
-          'بن أزرق',
-          'ار چي دي',
-          'ال إن أحمر',
-          'مشكل ٢٥',
-          'ميريت أصفر',
-          'جمل',
-          'مارلبورو أحمر',
-          'مارلبورو أبيض',
-          'كرافت أحمر',
-          'كرافت أبيض',
-          'فواكه',
-          'قص ٣٠',
-          'قص ٤٠',
-          'قص ٥٠',
-        ];
         var MONTHS = [
           'يناير',
           'فبراير',
@@ -1700,11 +1657,6 @@
             localStorage.setItem(KEY + '.broken.' + Date.now(), raw);
           } catch (e) {}
         }
-        function defaultItems() {
-          return NAMES.map(function (n, i) {
-            return { id: 'i' + (i + 1), name: n, sell: 0, hidden: false };
-          });
-        }
         function migrateOld() {
           var raw = readKey(OLDKEY);
           if (!raw) return null;
@@ -1763,8 +1715,9 @@
               hidden: !!it.hidden,
             };
           });
-          /* Only a payload that never had an items list gets the defaults: an empty list is his choice. */
-          if (!Array.isArray(s.items)) s.items = defaultItems();
+          /* Nothing is ever put in for him: a new phone starts with an empty list, and the shop's own
+             items are the ones someone typed there. */
+          if (!Array.isArray(s.items)) s.items = [];
           s.shifts = (s.shifts || [])
             .filter(function (sh) {
               return sh && sh.date;
@@ -1827,7 +1780,9 @@
           if (!s) {
             s = migrateOld();
           }
-          if (!s) s = { items: defaultItems(), shifts: [], draft: null };
+          /* First run on a new phone: nothing saved anywhere, so the app opens with no items. The
+             shop adds its own; an install must never carry another shop's list. */
+          if (!s) s = { items: [], shifts: [], draft: null };
           if (fromBak) s.__recovered = true;
           return normalize(s);
         }
@@ -2717,7 +2672,13 @@
               '</button>' +
               '</div></div>';
           });
-          $('itemsList').innerHTML = h || '<div class="empty">مفيش صنف بالاسم ده.</div>';
+          /* A phone that has just installed the app has no items at all, which is not the same as a
+             search that found nothing. */
+          $('itemsList').innerHTML =
+            h ||
+            (state.items.length
+              ? '<div class="empty">مفيش صنف بالاسم ده.</div>'
+              : '<div class="empty">لسه مفيش أصناف. اكتب اسم الصنف فوق واضغط أضف، وبعدها حط سعر البيع.</div>');
         }
         function itemById(id) {
           for (var i = 0; i < state.items.length; i++) {
