@@ -22,6 +22,9 @@ module.exports = defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4173',
     locale: 'ar-EG',
+    // A failed test keeps the screen it failed on, so the fix starts from what a shop owner would
+    // have seen rather than from a stack trace. The journey job uploads these with the run.
+    screenshot: 'only-on-failure',
   },
   projects: [
     {
