@@ -2683,7 +2683,7 @@
               esc(l.itemId) +
               '"><div class="nm">' +
               esc(l.name) +
-              '<span class="ref">الحالي ' +
+              '<span class="ref">كان معاك ' +
               fmtNum(num(l.open) + num(l.added)) +
               '</span></div>' +
               '<input class="cq' +
@@ -3065,6 +3065,7 @@
           var whenLine = fmtDate(sh.date) + (sh.type ? ' · وردية ' + sh.type : '');
           var trange = timeRange(sh);
           if (trange) whenLine += ' · ' + trange;
+          if (sh.editedAt) whenLine += ' · اتعدلت ' + fmtTime(sh.editedAt);
           g.fillText(whenLine, W - pad, 128);
           g.fillStyle = '#5d6f6c';
           g.font = '700 30px ' + F;
@@ -3171,7 +3172,17 @@
           rect('#123d3a', 0, 0, W, 193);
           text('ورقة الوردية', right, 53, 800, 53, '#ffffff', 'right', 'rtl');
           var w = workedFor(sh);
-          text(shiftWhen(sh), right, 110, 600, 28, '#d0e7e2', 'right', 'rtl', width - 34);
+          text(
+            shiftWhen(sh) + (sh.editedAt ? ' · اتعدلت ' + fmtTime(sh.editedAt) : ''),
+            right,
+            110,
+            600,
+            28,
+            '#d0e7e2',
+            'right',
+            'rtl',
+            width - 34
+          );
           if (w)
             text('مدة الشغل: ' + w, right, 155, 600, 28, '#d0e7e2', 'right', 'rtl', width - 34);
           rect(soft, inset, 210, width, start - 210);
