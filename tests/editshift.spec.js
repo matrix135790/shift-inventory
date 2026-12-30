@@ -78,6 +78,9 @@ test('a corrected count redoes that shift and marks it corrected', async ({ page
   await page.click('#fixBtn');
   const field = page.locator('#fixList .srow[data-id="i1"] input');
   await expect(field).toHaveValue('16');
+  // The hint under the name says what was on hand, not what is left, so the number he is
+  // correcting against cannot be misread.
+  await expect(page.locator('#fixList .srow[data-id="i1"] .ref')).toContainText('كان معاك 20');
   // The count was written 12, not 16: 8 sold, 560 from this item, 660 in the sheet.
   await field.fill('12');
   await page.click('#fixSave');
