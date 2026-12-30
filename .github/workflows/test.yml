@@ -51,6 +51,18 @@ jobs:
       - name: Run the same tests against the built site
         run: npx playwright test -c playwright.site.config.js
 
+  price:
+    name: Price parser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The check reads index.html and needs nothing else, so it runs without npm ci.
+      - name: Check the price parser's separators
+        run: npm run price-parse-check
+
   markdown:
     name: Markdown
     runs-on: ubuntu-latest

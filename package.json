@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node serve.js",
     "test": "playwright test",
+    "price-parse-check": "node scripts/price-parse-check.js",
     "secrets": "gitleaks detect --source . --config .gitleaks.toml --redact --verbose",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
