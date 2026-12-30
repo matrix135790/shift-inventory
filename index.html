@@ -2437,6 +2437,10 @@
                 ? 'الوردية دي اتسجلت قبل إضافة الأسعار.'
                 : 'قيمة الأعمدة اللي فيها أصناف من غير سعر بيع مش محسوبة.'
             );
+          if (rows.length)
+            notes.push(
+              'صف الإجمالي فلوس بالجنيه، مش عدد علب: قيمة الرصيد والإضافة والباقي بسعر البيع.'
+            );
           return { rows: rows, totals: totals, notes: notes };
         }
         function ledgerMoneyNumber(v, blankLabel) {
@@ -2459,7 +2463,7 @@
             })
             .join('');
           var totals =
-            '<tr><th scope="row">الإجمالي <span class="tot-unit">(بالجنيه)</span></th>' +
+            '<tr><th scope="row">إجمالي الفلوس <span class="tot-unit">(بالجنيه)</span></th>' +
             data.totals
               .map(function (v) {
                 return ledgerMoneyNumber(v, 'إجمالي العمود غير محسوب');
@@ -2984,7 +2988,7 @@
           if (!data.rows.length)
             text('مفيش أصناف مسجلة', right, start + rowH / 2, 700, 29, ink, 'right', 'rtl');
           rect(soft, inset, iy, width, rowH + 2);
-          line('الإجمالي (ج.م)', data.totals, iy, true);
+          line('إجمالي الفلوس', data.totals, iy, true);
           data.notes.forEach(function (note, i) {
             text(note, right, iy + 85 + i * 40, 600, 24, '#51645f', 'right', 'rtl', width - 34);
           });
@@ -3454,7 +3458,7 @@
             cur += rowH;
           });
           rect(soft, inset, cur, width, rowH);
-          text('الإجمالي (بالجنيه)', right, cur + rowH / 2, 800, 26, ink, 'right', 'rtl', 330);
+          text('إجمالي الفلوس (جنيه)', right, cur + rowH / 2, 800, 26, ink, 'right', 'rtl', 330);
           data.totals.forEach(function (v, i) {
             text(
               v === null ? '—' : fmtNum(v),
