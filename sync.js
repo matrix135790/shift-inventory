@@ -426,11 +426,11 @@
     );
   }
 
-  /* The code goes to the address the person typed, never to one written into this file. */
-  function typedEmail() {
+  /* The code goes to the address the person typed, never to one written into this file. The field is
+     read as it is, so an emptied field asks for an address instead of quietly reusing the last one. */
+  function fieldEmail() {
     var el = document.getElementById('syncEmailInput');
-    var v = el && el.value ? el.value : codeEmail;
-    return String(v == null ? '' : v).trim();
+    return el ? String(el.value == null ? '' : el.value).trim() : '';
   }
   function looksLikeEmail(v) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
@@ -496,15 +496,21 @@
     var send = document.getElementById('syncCodeSend');
     if (send)
       send.addEventListener('click', function () {
-        var email = typedEmail();
+        var email = fieldEmail();
         if (!looksLikeEmail(email)) {
           toast('اكتب إيميل صح الأول.');
           return;
         }
         send.disabled = true;
-        sendCode(email).then(function (r) {
-          send.disabled = false;
-          if (r.ok) {
+        sendCode(email)
+          .then(function (r) {
+            send.disabled = false;
+            if (!r.ok) {
+              toast('مش قادر أبعت الكود دلوقتي. جرّب تاني بعد شوية.');
+              return;
+            }
+            /* Only an address that actually received a code can be the one the code is checked
+               against, so the send is what sets it. */
             codeEmail = email;
             codeOpen = true;
             var box = document.getElementById('syncCodeBox');
@@ -512,10 +518,11 @@
             toast('بعتنا الكود على ' + email);
             var f = document.getElementById('syncCodeInput');
             if (f) f.focus();
-          } else {
-            toast('مش قادر أبعت الكود دلوقتي. جرّب تاني بعد شوية.');
-          }
-        });
+          })
+          .catch(function () {
+            send.disabled = false;
+            toast('مفيش نت أو السيرفر مش رادّ. جرّب تاني.');
+          });
       });
     var go = document.getElementById('syncCodeGo');
     if (go)
@@ -523,16 +530,20 @@
         var code = (document.getElementById('syncCodeInput') || {}).value || '';
         code = code.trim();
         if (!code) return;
-        var email = typedEmail();
-        if (!looksLikeEmail(email)) {
-          toast('اكتب إيميلك الأول.');
+        if (!codeEmail) {
+          toast('اطلب كود الأول: اكتب إيميلك واضغط ابعت الكود.');
           return;
         }
         go.disabled = true;
-        checkCode(email, code).then(function (ok) {
-          go.disabled = false;
-          if (!ok) toast('الكود مش صح أو انتهى. اطلب كود جديد.');
-        });
+        checkCode(codeEmail, code)
+          .then(function (ok) {
+            go.disabled = false;
+            if (!ok) toast('الكود مش صح أو انتهى. اطلب كود جديد.');
+          })
+          .catch(function () {
+            go.disabled = false;
+            toast('مفيش نت أو السيرفر مش رادّ. جرّب تاني.');
+          });
       });
     var n = document.getElementById('syncNow');
     if (n)
