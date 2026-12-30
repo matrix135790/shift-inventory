@@ -2,7 +2,31 @@
 // and the browser offering to translate the Arabic page.
 const { test, expect } = require('@playwright/test');
 
+const KEY = 'shiftInventory.v2';
+
+// A phone that has never had the app starts with no items at all, so this test brings its own
+// list. Eight of them are enough to push the last card past the bottom of a phone screen.
+const ITEMS = Array.from({ length: 8 }, (_, i) => ({
+  id: 'i' + (i + 1),
+  name: 'صنف ' + (i + 1),
+  sell: 20 + i,
+  hidden: false,
+}));
+
+async function seed(page) {
+  await page.addInitScript(
+    ([st, key]) => {
+      try {
+        localStorage.setItem(key, JSON.stringify(st));
+        localStorage.setItem(key + '.bak', JSON.stringify(st));
+      } catch (e) {}
+    },
+    [{ items: ITEMS, shifts: [], draft: null }, KEY]
+  );
+}
+
 test('the last item card sits clear of the fixed tab bar', async ({ page }) => {
+  await seed(page);
   await page.goto('/');
   await page.click('nav.tabs button[data-screen="items"]');
   await expect(page.locator('#itemsList .irow').first()).toBeVisible();
