@@ -3141,7 +3141,7 @@
         function reportStats(sh, isOpen) {
           var sums = repSums(sh),
             parts = [fmtNum(sh.totals.qty) + ' علبة اتباع'];
-          if (sums.added > 0) parts.push(fmtNum(sums.added) + ' من المخزن');
+          if (sums.added > 0) parts.push(fmtNum(sums.added) + ' علبة توريد');
           parts.push(fmtNum(sh.totals.counted) + ' من ' + fmtNum(sh.lines.length) + ' صنف');
           if (isOpen && fmtTime(sh.addedAt)) parts.push('آخر إضافة ' + fmtTime(sh.addedAt));
           if (!isOpen && fmtTime(sh.finishedAt || sh.savedAt))
@@ -3156,7 +3156,7 @@
             total += r.added;
           });
           var h =
-            '<div class="rep-add"><div class="hd"><b>من المخزن للمحل</b>' +
+            '<div class="rep-add"><div class="hd"><b>توريد في الوردية</b>' +
             (isOpen && fmtTime(sh.addedAt)
               ? '<span class="chip">' + fmtTime(sh.addedAt) + '</span>'
               : '') +
@@ -3310,7 +3310,7 @@
           /* A sum that only covers the counted items is shown as a dash, never as a total. */
           var stats = [
             ['رصيد أول الوردية', fmtNum(sums.open)],
-            ['إضافة من المخزن', sums.added > 0 ? '+' + fmtNum(sums.added) : '—'],
+            ['توريد', sums.added > 0 ? '+' + fmtNum(sums.added) : '—'],
             ['باقي', sums.closeAll ? fmtNum(sums.close) : '—'],
             ['اتباع', sums.closeAll ? fmtNum(sh.totals.qty) : '—'],
             ['الفلوس (ج.م)', data.totals[4] === null ? '—' : fmtNum(data.totals[4])],
@@ -3342,7 +3342,7 @@
           if (addH) {
             var cy = cur + 8;
             card(inset, cy, width, addH);
-            text('من المخزن للمحل', right, cy + 34, 800, 30, ink);
+            text('توريد في الوردية', right, cy + 34, 800, 30, ink);
             if (isOpen && fmtTime(sh.addedAt))
               pill(fmtTime(sh.addedAt), inset + 16, cy + 16, 128, 36, soft, green, 24);
             adds.forEach(function (a, i) {
