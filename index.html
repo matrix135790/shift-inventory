@@ -2259,7 +2259,7 @@
           var s = sheetStats(kind);
           if (kind === 'open') return fmtNum(s.total) + ' صنف · إجمالي ' + fmtNum(s.sum) + ' علبة';
           if (kind === 'add') return fmtNum(s.total) + ' صنف · ' + fmtNum(s.sum) + ' علبة اتضافت';
-          return 'اتجرد ' + fmtNum(s.filled) + ' من ' + fmtNum(s.total) + ' صنف';
+          return 'اتجرد ' + fmtNum(s.filled) + ' من ' + itemsWord(s.total);
         }
 
         /* ---------- render: result ---------- */
@@ -2861,8 +2861,7 @@
           }
           g.fillStyle = '#10201d';
           g.font = '700 32px ' + F;
-          var summary =
-            fmtNum(sh.totals.qty) + ' علبة مباعة   ·   ' + fmtNum(sh.totals.counted) + ' صنف';
+          var summary = fmtNum(sh.totals.qty) + ' علبة مباعة   ·   ' + itemsWord(sh.totals.counted);
           g.fillText(summary, W - pad, 412);
           var worked = workedFor(sh);
           if (worked) {
@@ -3142,7 +3141,7 @@
           var sums = repSums(sh),
             parts = [fmtNum(sh.totals.qty) + ' علبة اتباع'];
           if (sums.added > 0) parts.push(fmtNum(sums.added) + ' علبة توريد');
-          parts.push(fmtNum(sh.totals.counted) + ' من ' + fmtNum(sh.lines.length) + ' صنف');
+          parts.push(fmtNum(sh.totals.counted) + ' من ' + itemsWord(sh.lines.length));
           if (isOpen && fmtTime(sh.addedAt)) parts.push('آخر إضافة ' + fmtTime(sh.addedAt));
           if (!isOpen && fmtTime(sh.finishedAt || sh.savedAt))
             parts.push('قفلت ' + fmtTime(sh.finishedAt || sh.savedAt));
