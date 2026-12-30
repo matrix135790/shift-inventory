@@ -1547,11 +1547,26 @@
           if (r) s += ' · ' + r;
           return s;
         }
+        /* A shift that runs past midnight must say which day it ended on. */
+        function endDayNote(sh) {
+          var end = sh.finishedAt || sh.savedAt;
+          if (!end) return '';
+          var d = new Date(end);
+          if (isNaN(d)) return '';
+          var iso =
+            d.getFullYear() +
+            '-' +
+            ('0' + (d.getMonth() + 1)).slice(-2) +
+            '-' +
+            ('0' + d.getDate()).slice(-2);
+          if (iso === String(sh.date)) return '';
+          return ' · ' + fmtDayMonth(iso);
+        }
         function shiftMeta(sh) {
           var out = [],
             a = fmtTime(sh.startedAt),
             b = fmtTime(sh.finishedAt || sh.savedAt);
-          if (a && b) out.push('من ' + a + ' لـ ' + b);
+          if (a && b) out.push('من ' + a + ' لـ ' + b + endDayNote(sh));
           else if (a) out.push('بداية ' + a);
           var w = workedFor(sh);
           if (w) out.push('مدة الشغل <b>' + w + '</b>');
@@ -2142,7 +2157,7 @@
               fmtDate(last.date) +
               (last.startedAt ? ' · من ' + fmtTime(last.startedAt) : '') +
               (last.finishedAt || last.savedAt
-                ? ' لـ ' + fmtTime(last.finishedAt || last.savedAt)
+                ? ' لـ ' + fmtTime(last.finishedAt || last.savedAt) + endDayNote(last)
                 : '') +
               '</div><div class="spacer"></div>' +
               '<div class="rmoney pos">' +
@@ -3213,7 +3228,7 @@
             '<div class="rep-strip">' +
             (isOpen
               ? 'لسه مفتوحة · آخر تحديث ' + fmtTime(sh.updatedAt || sh.startedAt)
-              : 'مقفولة · قفلت ' + fmtTime(sh.finishedAt || sh.savedAt)) +
+              : 'مقفولة · قفلت ' + fmtTime(sh.finishedAt || sh.savedAt) + endDayNote(sh)) +
             '</div>';
           h +=
             '<div class="card"><div class="row" style="align-items:flex-start">' +
@@ -3316,7 +3331,7 @@
           rect(hair, 0, 267, W, 2);
           var strip = isOpen
             ? 'لسه مفتوحة · آخر تحديث ' + fmtTime(sh.updatedAt || sh.startedAt)
-            : 'مقفولة · قفلت ' + fmtTime(sh.finishedAt || sh.savedAt);
+            : 'مقفولة · قفلت ' + fmtTime(sh.finishedAt || sh.savedAt) + endDayNote(sh);
           text(strip, W / 2, 231, 800, 29, green, 'center', 'rtl');
           var y = 291,
             statW = width / 5;
