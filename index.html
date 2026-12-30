@@ -387,6 +387,21 @@
         padding-top: 16px;
         border-top: 1px solid var(--line);
       }
+      .warn-items {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .warn-item {
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--accent);
+        border-radius: 999px;
+        padding: 8px 14px;
+        font: inherit;
+        font-weight: 700;
+      }
       .seg {
         display: flex;
         gap: 8px;
@@ -2352,10 +2367,11 @@
           var noPrice = r.rows.filter(function (x) {
             return x.sold > 0 && x.sell <= 0;
           });
-          var uncounted = 0;
+          var uncounted = [];
           state.items.forEach(function (it) {
             var l = lineOf(it.id);
-            if (!it.hidden && !counted(l) && num(l.open) + num(l.added) > 0) uncounted++;
+            if (!it.hidden && !counted(l) && num(l.open) + num(l.added) > 0)
+              uncounted.push({ id: it.id, name: it.name });
           });
           var h = totalsCard(
             r.t,
@@ -2378,12 +2394,25 @@
               ) +
               ' — فلوسهم بتتحسب صفر.</div></div>';
           }
-          if (uncounted) {
+          if (uncounted.length) {
             h +=
               '<div class="card warncard"><div class="h2">' +
-              fmtNum(uncounted) +
+              fmtNum(uncounted.length) +
               ' صنف فيه رصيد ومش مجرود</div>' +
-              '<div class="note" style="margin:6px 0 0">مش داخلين في الإجمالي. ترجع للجرد تحسبهم لو تحب.</div></div>';
+              '<div class="note" style="margin:6px 0 0">مش داخلين في الإجمالي. دوس على الصنف عشان تحسبه.</div>' +
+              '<div class="warn-items">' +
+              uncounted
+                .map(function (u) {
+                  return (
+                    '<button type="button" class="warn-item" data-id="' +
+                    esc(u.id) +
+                    '">' +
+                    esc(u.name) +
+                    '</button>'
+                  );
+                })
+                .join('') +
+              '</div></div>';
           }
           if (moved.length) {
             h +=
@@ -2400,6 +2429,25 @@
               itemsWord(still) +
               ' متجرد ومفيش فيه حركة.</div>';
           $('resultBody').innerHTML = h;
+          /* A name in the warning opens that item's own count field, so nobody has to hunt for it. */
+          Array.prototype.forEach.call(
+            $('resultBody').querySelectorAll('.warn-item'),
+            function (b) {
+              b.addEventListener('click', function () {
+                var id = b.getAttribute('data-id');
+                go('close');
+                var row = document.querySelector('.srow[data-id="' + id + '"]');
+                if (!row) return;
+                row.scrollIntoView({ block: 'center' });
+                var inp = row.querySelector('input');
+                if (inp) {
+                  try {
+                    inp.focus();
+                  } catch (e) {}
+                }
+              });
+            }
+          );
         }
 
         /* Read the saved snapshot, never today's item names or prices. */
