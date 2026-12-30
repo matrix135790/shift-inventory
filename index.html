@@ -1014,13 +1014,13 @@
         font-variant-numeric: tabular-nums;
       }
       .ledger .l-name {
-        width: 34%;
+        width: 30%;
       }
       .ledger .l-qty {
-        width: 11.5%;
+        width: 11%;
       }
       .ledger .l-money {
-        width: 20%;
+        width: 26%;
       }
       .ledger th,
       .ledger td {
@@ -1034,6 +1034,10 @@
       .ledger th:first-child {
         text-align: start;
         padding-inline-start: 8px;
+      }
+      /* A money figure is one number: it never wraps mid-digit, however long it gets. */
+      .ledger td {
+        white-space: nowrap;
       }
       .ledger thead th {
         position: sticky;
