@@ -387,6 +387,20 @@
         padding-top: 16px;
         border-top: 1px solid var(--line);
       }
+      .addwrap {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin: 8px 0;
+      }
+      .addwrap .search {
+        flex: 1;
+        margin: 0;
+      }
+      .addwrap .btn {
+        margin: 0;
+        white-space: nowrap;
+      }
       .warn-items {
         display: flex;
         flex-wrap: wrap;
@@ -1311,6 +1325,17 @@
           placeholder="دوّر على صنف…"
           autocomplete="off"
         />
+        <button type="button" class="btn ghost small wide" id="openAddToggle">+ صنف جديد</button>
+        <div class="addwrap" id="openAddWrap" hidden>
+          <input
+            class="search slim"
+            id="openAddName"
+            type="text"
+            placeholder="اسم الصنف الجديد"
+            autocomplete="off"
+          />
+          <button type="button" class="btn small" id="openAddBtn">أضف</button>
+        </div>
         <div class="list sheet" id="openList"></div>
       </section>
 
@@ -1323,6 +1348,17 @@
           placeholder="دوّر على صنف…"
           autocomplete="off"
         />
+        <button type="button" class="btn ghost small wide" id="addAddToggle">+ صنف جديد</button>
+        <div class="addwrap" id="addAddWrap" hidden>
+          <input
+            class="search slim"
+            id="addAddName"
+            type="text"
+            placeholder="اسم الصنف الجديد"
+            autocomplete="off"
+          />
+          <button type="button" class="btn small" id="addAddBtn">أضف</button>
+        </div>
         <div class="list sheet" id="addList"></div>
       </section>
 
@@ -1335,6 +1371,17 @@
           placeholder="دوّر على صنف…"
           autocomplete="off"
         />
+        <button type="button" class="btn ghost small wide" id="closeAddToggle">+ صنف جديد</button>
+        <div class="addwrap" id="closeAddWrap" hidden>
+          <input
+            class="search slim"
+            id="closeAddName"
+            type="text"
+            placeholder="اسم الصنف الجديد"
+            autocomplete="off"
+          />
+          <button type="button" class="btn small" id="closeAddBtn">أضف</button>
+        </div>
         <div class="list sheet" id="closeList"></div>
       </section>
 
@@ -4593,6 +4640,56 @@
           qClose = this.value;
           $('closeList').innerHTML = rowsHTML('close', qClose);
         });
+
+        /* An item added while a shift is open belongs to that shift at once, without leaving it. */
+        function wireAddItem(kind) {
+          var toggle = $(kind + 'AddToggle'),
+            wrap = $(kind + 'AddWrap'),
+            input = $(kind + 'AddName'),
+            btn = $(kind + 'AddBtn');
+          if (!toggle || !wrap || !input || !btn) return;
+          toggle.addEventListener('click', function () {
+            wrap.hidden = !wrap.hidden;
+            if (!wrap.hidden) {
+              try {
+                input.focus();
+              } catch (e) {}
+            }
+          });
+          function add() {
+            var name = String(input.value || '').trim();
+            if (!name) {
+              toast('اكتب اسم الصنف');
+              return;
+            }
+            var same = normSearch(name);
+            var found = null;
+            state.items.forEach(function (it) {
+              if (!found && !it.hidden && normSearch(it.name) === same) found = it;
+            });
+            if (found) {
+              toast('الصنف موجود بالفعل');
+              input.value = '';
+              return;
+            }
+            state.items.push({ id: uid('i'), name: name, sell: 0, hidden: false });
+            ensureDraft();
+            save();
+            input.value = '';
+            wrap.hidden = true;
+            renderStep(kind);
+            toast('اتضاف. حط سعره من «الأصناف» عشان فلوسه تتحسب.');
+          }
+          btn.addEventListener('click', add);
+          input.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              add();
+            }
+          });
+        }
+        ['open', 'add', 'close'].forEach(wireAddItem);
+
         $('itemsSearch').addEventListener('input', function () {
           qItems = this.value;
           renderItems();
