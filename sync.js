@@ -271,7 +271,11 @@
   /* ---------- sync cycle ---------- */
   var busy = false,
     lastPushed = null,
-    lastMsg = '';
+    lastMsg = '',
+    /* The email box stays open across a re-render, and the address the code went to is kept so the
+       code is always checked against the address it was sent to. */
+    codeOpen = false,
+    codeEmail = '';
 
   function adopt(row) {
     var str = JSON.stringify(row.doc || blank());
@@ -422,16 +426,33 @@
     );
   }
 
+  /* The code goes to the address the person typed, never to one written into this file. The field is
+     read as it is, so an emptied field asks for an address instead of quietly reusing the last one. */
+  function fieldEmail() {
+    var el = document.getElementById('syncEmailInput');
+    return el ? String(el.value == null ? '' : el.value).trim() : '';
+  }
+  function looksLikeEmail(v) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  }
+
   function cardHTML() {
     var h = '<details class="backup-disclosure" id="syncCard"><summary>المزامنة السحابية</summary>';
     h += '<div class="backup-panel">';
     if (!S) {
       h +=
-        '<div class="note" style="margin:12px 0 0">بياناتك على التليفون ده بس. لو ضاع أو اتمسح، الباك أب هو اللي بيحميك. سجّل دخول بحساب الشغل عشان تبقى على النت كمان وتلاقيها من أي تليفون.</div>';
+        '<div class="note" style="margin:12px 0 0">بياناتك على التليفون ده بس. لو ضاع أو اتمسح، الباك أب هو اللي بيحميك. سجّل دخول بحسابك عشان تبقى على النت كمان وتلاقيها من أي تليفون.</div>';
       if (GOOGLE_READY) h += '<button class="btn wide" id="syncGoogle">الدخول بحساب جوجل</button>';
       h += '<button class="btn ghost wide" id="syncCode">الدخول بكود على الإيميل</button>';
       h +=
-        '<div id="syncCodeBox" hidden><div class="note tight" style="margin-top:10px">هنبعت كود على إيميل حساب الشغل. اكتبه هنا.</div>' +
+        '<div id="syncCodeBox"' +
+        (codeOpen ? '' : ' hidden') +
+        '>' +
+        '<div class="note tight" style="margin-top:10px">اكتب إيميلك، وهنبعت عليه كود. بعد ما يوصلك اكتبه هنا.</div>' +
+        '<input type="email" id="syncEmailInput" inputmode="email" autocomplete="email" placeholder="الإيميل" aria-label="الإيميل" value="' +
+        esc(codeEmail) +
+        '" style="width:100%;padding:12px;border-radius:10px;margin:8px 0">' +
+        '<button class="btn wide" id="syncCodeSend">ابعت الكود</button>' +
         '<input type="text" id="syncCodeInput" inputmode="numeric" autocomplete="one-time-code" placeholder="الكود" aria-label="كود الدخول" style="width:100%;padding:12px;border-radius:10px;margin:8px 0">' +
         '<button class="btn wide" id="syncCodeGo">دخول</button></div>';
     } else {
@@ -466,16 +487,42 @@
     var c = document.getElementById('syncCode');
     if (c)
       c.addEventListener('click', function () {
+        codeOpen = true;
         var box = document.getElementById('syncCodeBox');
-        var email = 'matrix135790.m@gmail.com';
-        sendCode(email).then(function (r) {
-          if (r.ok) {
-            box.hidden = false;
+        if (box) box.hidden = false;
+        var f = document.getElementById('syncEmailInput');
+        if (f) f.focus();
+      });
+    var send = document.getElementById('syncCodeSend');
+    if (send)
+      send.addEventListener('click', function () {
+        var email = fieldEmail();
+        if (!looksLikeEmail(email)) {
+          toast('اكتب إيميل صح الأول.');
+          return;
+        }
+        send.disabled = true;
+        sendCode(email)
+          .then(function (r) {
+            send.disabled = false;
+            if (!r.ok) {
+              toast('مش قادر أبعت الكود دلوقتي. جرّب تاني بعد شوية.');
+              return;
+            }
+            /* Only an address that actually received a code can be the one the code is checked
+               against, so the send is what sets it. */
+            codeEmail = email;
+            codeOpen = true;
+            var box = document.getElementById('syncCodeBox');
+            if (box) box.hidden = false;
             toast('بعتنا الكود على ' + email);
-          } else {
-            toast('مش قادر أبعت الكود دلوقتي. جرّب تاني بعد شوية.');
-          }
-        });
+            var f = document.getElementById('syncCodeInput');
+            if (f) f.focus();
+          })
+          .catch(function () {
+            send.disabled = false;
+            toast('مفيش نت أو السيرفر مش رادّ. جرّب تاني.');
+          });
       });
     var go = document.getElementById('syncCodeGo');
     if (go)
@@ -483,11 +530,20 @@
         var code = (document.getElementById('syncCodeInput') || {}).value || '';
         code = code.trim();
         if (!code) return;
+        if (!codeEmail) {
+          toast('اطلب كود الأول: اكتب إيميلك واضغط ابعت الكود.');
+          return;
+        }
         go.disabled = true;
-        checkCode('matrix135790.m@gmail.com', code).then(function (ok) {
-          go.disabled = false;
-          if (!ok) toast('الكود مش صح أو انتهى. اطلب كود جديد.');
-        });
+        checkCode(codeEmail, code)
+          .then(function (ok) {
+            go.disabled = false;
+            if (!ok) toast('الكود مش صح أو انتهى. اطلب كود جديد.');
+          })
+          .catch(function () {
+            go.disabled = false;
+            toast('مفيش نت أو السيرفر مش رادّ. جرّب تاني.');
+          });
       });
     var n = document.getElementById('syncNow');
     if (n)
