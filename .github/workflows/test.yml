@@ -51,6 +51,34 @@ jobs:
       - name: Run the same tests against the built site
         run: npx playwright test -c playwright.site.config.js
 
+  # The gate that reads the app the way a shop owner does: one test walks the whole journey, from an
+  # app that has never been opened to the report at the end of a counted shift, and asserts the words
+  # on the screen as well as the numbers. It is its own job so a failure is a named check on the pull
+  # request, and so the screen that failed comes back as a screenshot instead of a stack trace.
+  journey:
+    name: Customer journey
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: 'Walk the journey: open, add an item, count a shift, read the report'
+        run: npm run test:journey
+      - name: Keep the screen that failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journey-failed-screen
+          path: |
+            test-results/
+          if-no-files-found: warn
+          retention-days: 30
+
   price:
     name: Price parser
     runs-on: ubuntu-latest
