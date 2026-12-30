@@ -165,12 +165,11 @@
   }
   function sendCode(email) {
     /* The link has to come back to this page. The project's Site URL is one address for the whole
-       project, so the request names the page it was made from and the email returns here. */
-    return post('/auth/v1/otp', {
-      email: email,
-      create_user: true,
-      email_redirect_to: location.origin + location.pathname,
-    });
+       project, so the request names the page it was made from. GoTrue reads the return address from
+       the redirect_to query parameter, and ignores it unless the page is on the project's allowed
+       redirect list. */
+    var back = encodeURIComponent(location.origin + location.pathname);
+    return post('/auth/v1/otp?redirect_to=' + back, { email: email, create_user: true });
   }
   /* One claim out of a signed-in token, without verifying it: the server checks the token on every
      call, so this only fills in the address and the id the card shows. */
