@@ -1648,6 +1648,7 @@
           else if (a) out.push('بداية ' + a);
           var w = workedFor(sh);
           if (w) out.push('مدة الشغل <b>' + w + '</b>');
+          if (sh.editedAt) out.push('اتعدلت <b>' + fmtTime(sh.editedAt) + '</b>');
           return out.join('<br>');
         }
         function fmtNum(n) {
@@ -2665,6 +2666,103 @@
             $('restoreFile').click();
           });
         }
+        /* A saved shift can be corrected: one mistyped count must not cost him the whole sheet. */
+        var editingShift = false;
+
+        function renderShiftEdit(sh) {
+          var box = $('shiftBody');
+          var h =
+            '<div class="ledger-meta"><div class="h2">صحّح أعداد ' +
+            fmtDate(sh.date) +
+            (sh.type ? ' · ' + esc(sh.type) : '') +
+            '</div><div class="cardmeta">عدّل اللي اتكتب غلط. الباقي والفلوس بيتحسبوا من جديد، والوردية تتعلّم إنها اتعدلت.</div></div>';
+          h += '<div class="list sheet" id="fixList">';
+          sh.lines.forEach(function (l) {
+            h +=
+              '<div class="srow" data-id="' +
+              esc(l.itemId) +
+              '"><div class="nm">' +
+              esc(l.name) +
+              '<span class="ref">الحالي ' +
+              fmtNum(num(l.open) + num(l.added)) +
+              '</span></div>' +
+              '<input class="cq' +
+              (l.filled ? ' filled' : '') +
+              '" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="' +
+              (l.filled && l.close !== null ? esc(String(l.close)) : '') +
+              '" aria-label="' +
+              esc(l.name) +
+              ' · آخر الوردية"></div>';
+          });
+          h += '</div>';
+          h +=
+            '<div class="note tight">سيب الخانة فاضية لو الصنف ما اتجردش في الوردية دي.</div>' +
+            '<div class="row" style="gap:10px;margin:14px 0">' +
+            '<button type="button" class="btn small" id="fixSave" style="flex:1">حفظ التصحيح</button>' +
+            '<button type="button" class="btn ghost small" id="fixCancel" style="flex:1">إلغاء</button>' +
+            '</div>';
+          box.innerHTML = h;
+          $('fixCancel').addEventListener('click', function () {
+            editingShift = false;
+            renderShift();
+          });
+          $('fixSave').addEventListener('click', function () {
+            saveShiftEdit(sh);
+          });
+        }
+
+        function saveShiftEdit(sh) {
+          var bad = false;
+          var lines = sh.lines.map(function (l) {
+            var inp = document.querySelector('#fixList .srow[data-id="' + l.itemId + '"] input');
+            var raw = inp ? String(inp.value || '').trim() : '';
+            var close = null;
+            if (raw !== '') {
+              var n = num(raw);
+              if (!isFinite(n)) bad = true;
+              else close = Math.round(n);
+            }
+            var filled = close !== null;
+            var sold = filled ? num(l.open) + num(l.added) - close : 0;
+            return {
+              itemId: l.itemId,
+              name: l.name,
+              open: num(l.open),
+              added: num(l.added),
+              close: close,
+              sold: sold,
+              filled: filled,
+              sell: num(l.sell),
+              money: filled ? sold * num(l.sell) : 0,
+            };
+          });
+          if (bad) {
+            toast('في خانة مش رقم');
+            return;
+          }
+          var t = { qty: 0, money: 0, counted: 0 };
+          lines.forEach(function (l) {
+            if (!l.filled) return;
+            t.qty += l.sold;
+            t.money += l.money;
+            t.counted++;
+          });
+          var before = { lines: sh.lines, totals: sh.totals, editedAt: sh.editedAt };
+          sh.lines = lines;
+          sh.totals = t;
+          sh.editedAt = new Date().toISOString();
+          if (!save()) {
+            sh.lines = before.lines;
+            sh.totals = before.totals;
+            sh.editedAt = before.editedAt;
+            toast('الحفظ فشل، التصحيح مش اتحفظ');
+            return;
+          }
+          editingShift = false;
+          toast('اتعدلت ✓');
+          renderShift();
+        }
+
         function renderShift() {
           var sh = null;
           for (var i = 0; i < state.shifts.length; i++) {
@@ -2678,6 +2776,10 @@
             box.innerHTML = '<div class="empty">الوردية مش موجودة.</div>';
             return;
           }
+          if (editingShift) {
+            renderShiftEdit(sh);
+            return;
+          }
           var meta = shiftMeta(sh);
           var h =
             '<div class="ledger-meta"><div class="h2">' +
@@ -2686,7 +2788,11 @@
             '</div>' +
             (meta ? '<div class="cardmeta">' + meta + '</div>' : '') +
             '</div>';
-          h += '<button type="button" class="btn small wide" id="repBtn">تقرير الوردية</button>';
+          h +=
+            '<div class="row" style="gap:10px;margin:0 0 10px">' +
+            '<button type="button" class="btn small" id="repBtn" style="flex:1">تقرير الوردية</button>' +
+            '<button type="button" class="btn ghost small" id="fixBtn" style="flex:1">صحّح الأعداد</button>' +
+            '</div>';
           h += ledgerHTML(ledgerData(sh.lines, sh.noPrices));
           h +=
             '<div class="row" style="gap:10px;margin:14px 0">' +
@@ -2707,6 +2813,10 @@
           });
           $('repBtn').addEventListener('click', function () {
             go('report', sh.id);
+          });
+          $('fixBtn').addEventListener('click', function () {
+            editingShift = true;
+            renderShift();
           });
           $('delBtn').addEventListener('click', function () {
             dlgConfirm(
@@ -3307,7 +3417,10 @@
             '<div class="rep-strip">' +
             (isOpen
               ? 'لسه مفتوحة · آخر تحديث ' + fmtTime(sh.updatedAt || sh.startedAt)
-              : 'مقفولة · قفلت ' + fmtTime(sh.finishedAt || sh.savedAt) + endDayNote(sh)) +
+              : 'مقفولة · قفلت ' +
+                fmtTime(sh.finishedAt || sh.savedAt) +
+                endDayNote(sh) +
+                (sh.editedAt ? ' · اتعدلت ' + fmtTime(sh.editedAt) : '')) +
             '</div>';
           h +=
             '<div class="card"><div class="row" style="align-items:flex-start">' +
