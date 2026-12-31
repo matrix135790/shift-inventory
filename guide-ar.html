@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <title>دليل استخدام جرد الوردية</title>
+    <meta name="author" content="جرد الوردية" />
+    <style>
+      @page {
+        size: A4;
+        margin: 20mm 20mm 18mm;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: 'Noto Naskh Arabic', 'Noto Sans Arabic', serif;
+        color: #10201d;
+        font-size: 15.5px;
+        line-height: 2;
+        direction: rtl;
+        text-align: center;
+      }
+      .page {
+        padding: 0;
+      }
+
+      /* ---------- cover ---------- */
+      .cover {
+        position: relative;
+        height: 245mm;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        page-break-after: always;
+      }
+      .pill {
+        border: 1.4px solid #bcd9d3;
+        border-radius: 999px;
+        color: #0f6b61;
+        padding: 7px 26px;
+        font-size: 15px;
+        font-weight: 700;
+        font-family: 'Noto Kufi Arabic', sans-serif;
+      }
+      h1 {
+        font-family: 'Noto Kufi Arabic', sans-serif;
+        font-weight: 700;
+        font-size: 46px;
+        color: #0f6b61;
+        margin: 26px 0 14px;
+        letter-spacing: -0.5px;
+      }
+      .cover .sub {
+        font-size: 17px;
+        color: #2b3b37;
+        margin: 0 0 12px;
+      }
+      .cover .date {
+        font-size: 13.5px;
+        color: #5d6f6c;
+        margin: 0;
+      }
+      .cover .url {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        font-family: 'DejaVu Sans Mono', monospace;
+        font-size: 11.5px;
+        color: #4a5a57;
+        direction: ltr;
+      }
+
+      /* ---------- body ---------- */
+      .lead {
+        font-size: 15px;
+        color: #25332f;
+        margin: 0 0 6mm;
+      }
+      .sec {
+        margin: 0 0 7mm;
+      }
+      h2 {
+        font-family: 'Noto Kufi Arabic', sans-serif;
+        font-weight: 700;
+        font-size: 19px;
+        color: #0f6b61;
+        background: #f2f7f6;
+        border-right: 4px solid #0f6b61;
+        padding: 9px 16px;
+        margin: 0 0 12px;
+        text-align: right;
+        page-break-after: avoid;
+      }
+      p {
+        margin: 0 0 10px;
+      }
+      .note {
+        color: #25332f;
+      }
+      .small {
+        font-size: 14px;
+        color: #3b4a46;
+      }
+      .mono {
+        font-family: 'DejaVu Sans Mono', monospace;
+        font-size: 12.5px;
+        color: #0f6b61;
+        direction: ltr;
+        display: inline-block;
+      }
+      ul {
+        list-style: none;
+        margin: 0 0 10px;
+        padding: 0;
+      }
+      li {
+        position: relative;
+        padding-right: 18px;
+        margin: 0 0 4px;
+        text-align: right;
+      }
+      li::before {
+        content: '•';
+        position: absolute;
+        right: 2px;
+        color: #0f6b61;
+        font-weight: 700;
+      }
+      .center-list li {
+        text-align: center;
+        padding-right: 0;
+      }
+      .center-list li::before {
+        content: none;
+      }
+      b,
+      strong {
+        font-weight: 700;
+      }
+
+      figure {
+        margin: 12px 0 10px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      figure .phone {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      figure img {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        display: block;
+      }
+      .phone {
+        width: 62mm;
+        margin: 0 auto;
+        border: 1px solid #d8e2e0;
+        border-radius: 7mm;
+        overflow: hidden;
+        background: #fff;
+      }
+      .phone img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      figcaption {
+        font-size: 13px;
+        color: #4a5a57;
+        margin-top: 8px;
+        text-align: center;
+      }
+
+      .box {
+        background: #f4f8f7;
+        border-radius: 4mm;
+        padding: 10px 14px;
+        margin: 10px 0;
+        text-align: right;
+        font-size: 14.5px;
+      }
+      .box p:last-child {
+        margin-bottom: 0;
+      }
+      .pb {
+        page-break-before: always;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ================= cover ================= -->
+    <div class="cover">
+      <span class="pill">جرد الوردية</span>
+      <h1>دليل الاستخدام</h1>
+      <p class="sub">تطبيق جرد السجائر لكل وردية</p>
+      <p class="date">آخر تحديث: 31 ديسمبر 2026</p>
+      <div class="url">matrix135790.github.io/shift-inventory</div>
+    </div>
+
+    <!-- ================= body ================= -->
+    <div class="page">
+      <p class="lead">
+        دليل قصير لمحل السجاير: من أول ما تفتح التطبيق لحد ما تحفظ وردية وتعمل نسخة احتياطية.
+        الأرقام والأسعار اللي في الصور أمثلة للتوضيح بس؛ اللي في تليفونك هو اللي بيتحسب.
+      </p>
+
+      <div class="sec">
+        <h2>1. حط التطبيق على الشاشة الرئيسية</h2>
+        <p>افتح الرابط على تليفونك مرة واحدة والنت شغال:</p>
+        <p><span class="mono">https://matrix135790.github.io/shift-inventory/</span></p>
+        <p>وبعدها ثبّته على الشاشة الرئيسية عشان يفتح زي أي تطبيق:</p>
+        <p><b>آيفون (سفاري):</b> زرار المشاركة ← «إضافة إلى الشاشة الرئيسية».</p>
+        <p>
+          <b>أندرويد (كروم):</b> قايمة النقط الثلاثة ← «تثبيت التطبيق» أو «إضافة إلى الشاشة
+          الرئيسية».
+        </p>
+        <p>
+          بعد أول فتح، التطبيق بيفتح من غير نت كمان. البيانات بتتسجل على التليفون، مش على النت. ولو
+          النت وحش، بيفتح من النسخة اللي على التليفون.
+        </p>
+        <figure>
+          <div class="phone"><img src="screenshots/home.png" alt="الشاشة الرئيسية" /></div>
+          <figcaption>الشاشة الرئيسية</figcaption>
+        </figure>
+        <p>
+          أول ما تفتح، بتلاقي زرار واحد كبير: <b>ابدأ وردية</b>. تحت منه بتظهر آخر وردية حفظتها
+          وفلوسها.
+        </p>
+      </div>
+
+      <div class="sec">
+        <h2>2. حدد سعر البيع مرة واحدة</h2>
+        <p>من تحت، دوس <b>الأصناف</b>.</p>
+        <figure>
+          <div class="phone">
+            <img src="screenshots/items-prices.png" alt="شاشة الأصناف والأسعار" />
+          </div>
+          <figcaption>شاشة الأصناف والأسعار</figcaption>
+        </figure>
+        <p>في كل صنف اكتب سعر البيع بالجنيه.</p>
+        <p>
+          السعر اللي بتغيّره هنا بيمشي على الورديات الجديدة. الوردية المفتوحة والورديات المحفوظة
+          بتفضل بالسعر اللي بدأت بيه — ولو غيّرت سعر وانت في نص وردية، البرنامج بيقولك إن التغيير
+          للورديات الجديدة.
+        </p>
+        <p>
+          من نفس الشاشة: تضيف صنف جديد، تخفي صنف مش بتعدّه (علامة العين)، ترتّب الأصناف بأسهم فوق
+          وتحت، أو تمسح صنف.
+        </p>
+        <p>محتاج تحدد السعر مرة واحدة بس. بعدها الفلوس بتتحسب لوحدها كل وردية.</p>
+      </div>
+
+      <div class="sec">
+        <h2>3. ابدأ وردية</h2>
+        <p>من الرئيسية دوس <b>ابدأ وردية</b>. التطبيق بيسجل وقت البداية من ساعة التليفون.</p>
+      </div>
+
+      <div class="sec">
+        <h2>4. اكتب رصيد أول الوردية</h2>
+        <p>الشاشة الأولى اسمها <b>بدء وردية</b>: كل الأصناف في صفحة واحدة، وكل صنف جنبه خانة.</p>
+        <figure>
+          <div class="phone">
+            <img src="screenshots/open-count-empty.png" alt="شاشة بدء الوردية قبل الكتابة" />
+          </div>
+          <figcaption>شاشة بدء الوردية</figcaption>
+        </figure>
+        <p>اكتب عدد العلب اللي في الرف قصاد كل صنف.</p>
+        <p>لو دي مش أول وردية، الأرقام بتكون جاهزة من آخر وردية، وبتعدّل اللي اتغير بس.</p>
+        <p>الأكثر مبيعًا في وردياتك بيطلع فوق، عشان تلاقيه بسرعة.</p>
+        <p>
+          عندك خانة بحث فوق لو الصنف مش ظاهر. ولو صنف مش في القايمة خالص، دوس
+          <b>+ صنف جديد</b> واكتب اسمه — بيتضاف وتكمّل عد من غير ما تسيب الشاشة.
+        </p>
+        <p>فوق بتشوف: عدد الأصناف وإجمالي العلب اللي كتبتها.</p>
+        <figure>
+          <div class="phone">
+            <img src="screenshots/open-count.png" alt="شاشة بدء الوردية بعد كتابة الأعداد" />
+          </div>
+          <figcaption>نفس الشاشة بعد ما الأعداد اتكتبت</figcaption>
+        </figure>
+        <p>لما تخلص، دوس <b>التالي: الإضافة</b>.</p>
+      </div>
+
+      <div class="sec">
+        <h2>5. الإضافة</h2>
+        <p>
+          الشاشة دي للعلب اللي زودتها أثناء الوردية من المخزن. اكتب الكمية قصاد الصنف اللي اتضاف بس،
+          وسيب الباقي فاضي.
+        </p>
+        <figure>
+          <div class="phone"><img src="screenshots/additions.png" alt="شاشة الإضافة" /></div>
+          <figcaption>شاشة الإضافة</figcaption>
+        </figure>
+        <p>لو مفيش أي إضافة في الوردية دي، سيبها فاضية وكمّل.</p>
+      </div>
+
+      <div class="sec">
+        <h2>6. آخر الوردية</h2>
+        <p>
+          الشاشة الأخيرة: اكتب اللي عدّيته في آخر الوردية. جنب كل صنف بتشوف <b>الحالي</b> (يعني رصيد
+          أول الوردية + الإضافة)، عشان تعرف الفرق بسرعة.
+        </p>
+        <figure>
+          <div class="phone"><img src="screenshots/end-count.png" alt="شاشة آخر الوردية" /></div>
+          <figcaption>شاشة آخر الوردية</figcaption>
+        </figure>
+        <p>
+          فوق بتشوف «اتجرد كام من كام صنف»، عشان تتأكد إنك عدّيت كل حاجة. ولو فيه أصناف لسه ما
+          اتجردتش وفيها رصيد، بيظهر شريط بأسمائهم — دوس على الاسم يوديك لخانته على طول.
+        </p>
+        <p>لما تخلص، دوس <b>إنهاء الوردية</b>.</p>
+        <figure>
+          <div class="phone">
+            <img src="screenshots/finish-confirm.png" alt="تأكيد إنهاء الوردية" />
+          </div>
+          <figcaption>تأكيد إنهاء الوردية</figcaption>
+        </figure>
+        <p>
+          لو فيه حاجة محتاجة مراجعة قبل الحفظ (صنف ليه رصيد ومش مجرود، بيع بالسالب، أو صنف اتباع من
+          غير سعر)، التطبيق بيقولك قبل ما يحفظ، وبتختار تكمّل أو ترجع تصحح.
+        </p>
+      </div>
+
+      <div class="sec">
+        <h2>7. ورقة الوردية</h2>
+        <p>بعد الحفظ، بتفتح ورقة الوردية: نفس الورقة اللي بتكتبها بإيدك، بس محسوبة.</p>
+        <figure>
+          <div class="phone"><img src="screenshots/shift-sheet.png" alt="ورقة الوردية" /></div>
+          <figcaption>ورقة الوردية</figcaption>
+        </figure>
+        <p>
+          الأعمدة: الصنف، رصيد (أول الوردية)، إضافة، باقي (آخر الوردية)، اتباع، وج.م (فلوس المباع).
+          تحت خالص صف الإجمالي: إجمالي العلب المباعة وإجمالي الفلوس.
+        </p>
+        <p>
+          من نفس الشاشة: <b>تقرير الوردية</b>، و<b>صحّح الأعداد</b>، و<b>شارك تقرير الفلوس</b>، و<b
+            >شارك ورقة الوردية</b
+          >
+          (صورة تبعتها على واتساب). ومسح الوردية بقى في بلوك لوحده تحت، بعيد عن زراير المشاركة،
+          وبيقولك إنها بتتشال من السجل نهائي ومش بترجع.
+        </p>
+      </div>
+
+      <div class="sec">
+        <h2>8. صحّح وردية محفوظة</h2>
+        <p>
+          لو وردية اتقفلت وفيها عدد اتكتب غلط، مش لازم تعيدها من الأول: افتحها من <b>الورديات</b> ←
+          <b>صحّح الأعداد</b>.
+        </p>
+        <p>
+          بتشوف كل صنف وجنبه <b>كان معاك</b> (رصيد أول الوردية + الإضافة)، وتعدّل اللي في خانة آخر
+          الوردية. سيب الخانة فاضية لو الصنف ما اتجردش في الوردية دي.
+        </p>
+        <p>
+          دوس <b>حفظ التصحيح</b>: الباقي والفلوس بيتحسبوا من جديد، والوردية بتتعلم إنها اتعدلت في
+          ورقتها وفي الصورة اللي بتشاركها.
+        </p>
+      </div>
+
+      <div class="sec">
+        <h2>9. تقرير الوردية</h2>
+        <p>
+          التقرير بيعرض نفس الأرقام بشكل أوضح: إجمالي البيع، عدد العلب المباعة، عدد الأصناف
+          المتجردة، اللي اتضاف من المخزن للمحل، وتفاصيل كل صنف.
+        </p>
+        <figure>
+          <div class="phone"><img src="screenshots/report.png" alt="تقرير الوردية" /></div>
+          <figcaption>تقرير الوردية</figcaption>
+        </figure>
+        <p>
+          زرار <b>شارك تقرير الوردية</b> بيحوّل التقرير لصورة ويبعتها من قايمة المشاركة في تليفونك —
+          واتساب أول واحد فيها.
+        </p>
+      </div>
+
+      <div class="sec">
+        <h2>10. الورديات المحفوظة</h2>
+        <p>تبويب <b>الورديات</b> فيه كل الورديات اللي حفظتها، وكل واحدة بفلوسها.</p>
+        <figure>
+          <div class="phone"><img src="screenshots/shifts-list.png" alt="الورديات المحفوظة" /></div>
+          <figcaption>الورديات المحفوظة</figcaption>
+        </figure>
+        <p>دوس على أي وردية تفتح ورقتها كاملة.</p>
+        <p>لو فيه وردية لسه مفتوحة، بتظهر فوق بعلامة مفتوحة، ودوس عليها تكمّل لها.</p>
+        <p>
+          والوردية اللي بتعدّي نص الليل، لو قفلت في يوم تاني، التطبيق بيقولك قفلت امتى وفي أي يوم.
+        </p>
+      </div>
+
+      <div class="sec">
+        <h2>11. النسخة الاحتياطية والاسترجاع</h2>
+        <p>البيانات على تليفونك. عشان كده اعمل نسخة احتياطية كل فترة، مش بعد ما تحصل مشكلة.</p>
+        <p>من الورديات ← <b>نسخة احتياطية</b>:</p>
+        <figure>
+          <div class="phone"><img src="screenshots/backup.png" alt="النسخة الاحتياطية" /></div>
+          <figcaption>النسخة الاحتياطية</figcaption>
+        </figure>
+        <p>
+          <b>ابعت النسخة على واتساب:</b> يفتح قايمة المشاركة، تختار واتساب وتبعتها لنفسك أو للمحل.
+        </p>
+        <p>
+          <b>رجّع من نسخة:</b> تختار ملف النسخة اللي انت محتفظ بيها، وترجع الأصناف والأسعار
+          والورديات. الرجوع بيستبدل اللي على التليفون، والبرنامج بيسألك قبلها ويقولك فيها كام صنف
+          وكام وردية.
+        </p>
+        <p>
+          <b>خيارات متقدمة:</b> تنزيل الملف على التليفون، إرسال النسخة كرسالة نص، أو لصق نسخة نصية
+          وترجع منها.
+        </p>
+      </div>
+
+      <div class="sec">
+        <h2>12. المزامنة السحابية</h2>
+        <p>
+          تحت النسخة الاحتياطية في شاشة الورديات فيه <b>المزامنة السحابية</b>. لو سجلت دخول، نسخة من
+          شغلك بتتحفظ في حسابك على النت، وأي تليفون تدخل منه بنفس الحساب يلاقي نفس الأصناف
+          والورديات.
+        </p>
+        <div class="box">
+          <p><b>الدخول بحساب جوجل:</b> ده الطريق العادي. بتدخل مرة واحدة وبيفضل داخل لوحده.</p>
+          <p>
+            <b>مش قادر تدخل بجوجل؟</b> دوس «الدخول بلينك على الإيميل»، اكتب إيميلك، يوصلك لينك،
+            تفتحه من نفس التليفون وهتدخل — مفيش كود تكتبه.
+          </p>
+          <p>بعد الدخول بتشوف آخر مزامنة، وزرار <b>زامن دلوقتي</b>، وزرار <b>خروج من الحساب</b>.</p>
+        </div>
+        <p>
+          البيانات بتفضل على التليفون زي ما هي، والبرنامج بيفتح من غير نت. ولما النت يرجع، بيتزامن
+          لوحده.
+        </p>
+        <p class="small">
+          المزامنة اختيارية. لو مش عايز حساب، كل تليفون بيفضل لوحده، وتنقل الشغل بينهم بالنسخة
+          الاحتياطية.
+        </p>
+      </div>
+
+      <div class="sec">
+        <h2>13. حاجات صغيرة تفيدك</h2>
+        <ul>
+          <li><b>الوضع الليلي:</b> زرار القمر فوق يمين، وبيتذكر اختيارك.</li>
+          <li><b>زر الرجوع:</b> بيرجعك شاشة واحدة زي ما تتوقع، ومش بيقفل التطبيق.</li>
+          <li>
+            <b>قبل ما تسيب شاشة فيها أرقام مكتوبة:</b> التطبيق بيسألك، عشان متخسرش شغلك بالغلط.
+          </li>
+          <li>
+            <b>صنف مش موجود في القايمة:</b> ضيفه من «الأصناف»، أو من زرار «+ صنف جديد» وانت بتعد.
+          </li>
+          <li>
+            <b>لو الموبايل اتغير:</b> ادخل بنفس الحساب في المزامنة السحابية، أو رجّع من آخر نسخة
+            احتياطية.
+          </li>
+        </ul>
+      </div>
+
+      <div class="sec">
+        <h2>لو حصلت مشكلة</h2>
+        <p>
+          <b>رسالة «مش قادر أحفظ على الموبايل»:</b> اقفل التطبيقات التانية اللي فاتحة، وجرّب تاني.
+        </p>
+        <p>
+          <b>الأرقام اختفت:</b> يبقى بيانات المتصفح اتمسحت. رجّع من آخر نسخة احتياطية، أو ادخل بحسابك
+          لو كنت مسجل دخول.
+        </p>
+        <p><b>الوردية مش محفوظة:</b> هتلاقيها في «الورديات» بعلامة «مفتوحة»، افتحها وكمّل لها.</p>
+        <p><b>عدد غلط في وردية اتقفلت:</b> افتحها ← «صحّح الأعداد» ← «حفظ التصحيح».</p>
+        <p>
+          أسئلة تانية: الأسئلة الشائعة على
+          <span class="mono">matrix135790.github.io/almahall/faq.html</span>
+        </p>
+        <p>
+          أي حاجة تانية: اكتب في Issues على
+          <span class="mono">https://github.com/matrix135790/shift-inventory/issues</span>
+        </p>
+      </div>
+    </div>
+  </body>
+</html>
