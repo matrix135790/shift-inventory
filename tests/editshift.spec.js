@@ -102,6 +102,32 @@ test('a corrected count redoes that shift and marks it corrected', async ({ page
   await expect(page.locator('#shiftBody')).toContainText('660');
 });
 
+test('the mark saying a shift was corrected survives closing and reopening the app', async ({
+  page,
+}) => {
+  await seed(page);
+  await openSheet(page);
+  await page.click('#fixBtn');
+  await page.locator('#fixList .srow[data-id="i1"] input').fill('12');
+  await page.click('#fixSave');
+  await expect(page.locator('#shiftBody .ledger-meta')).toContainText('اتعدلت');
+  const before = await stored(page);
+  expect(typeof before.editedAt).toBe('string');
+
+  // Closing the app and opening it again reads the shift back from the phone's storage, where every
+  // field is rebuilt: the correction has to come back with its mark, not only with its numbers.
+  await page.reload();
+  await openSheet(page);
+  await expect(page.locator('#shiftBody')).toContainText('660');
+  await expect(page.locator('#shiftBody .ledger-meta')).toContainText('اتعدلت');
+  const after = await stored(page);
+  expect(after.editedAt).toBe(before.editedAt);
+
+  // The report is drawn from the shift read back from storage, so it keeps the mark as well.
+  await page.click('#repBtn');
+  await expect(page.locator('#reportBody .rep-strip')).toContainText('اتعدلت');
+});
+
 test('a cleared count drops the item out of the total instead of counting zero', async ({
   page,
 }) => {
