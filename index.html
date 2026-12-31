@@ -1842,7 +1842,7 @@
               });
               var t = sh.totals || {};
               var totals = { qty: num(t.qty), money: num(t.money), counted: num(t.counted) };
-              return {
+              var out = {
                 id: sh.id || uid('s'),
                 date: sh.date,
                 type: sh.type || '',
@@ -1853,6 +1853,11 @@
                 totals: totals,
                 noPrices: !!sh.noPrices,
               };
+              /* A corrected shift keeps the mark that says so. Rebuilding the shift here used to leave
+                 editedAt behind, so «اتعدلت» vanished from the sheet, the report and the shared image
+                 the first time the app was closed and opened again. */
+              if (sh.editedAt) out.editedAt = sh.editedAt;
+              return out;
             });
           s.draft = s.draft || null;
           /* Older versions saved this marker inside the payload, which made the restore toast repeat forever. */
