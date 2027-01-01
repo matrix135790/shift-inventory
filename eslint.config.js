@@ -77,6 +77,19 @@ module.exports = [
   },
 
   {
+    // The app's own code, in its own file next to the page: the same classic script in the browser
+    // the inline block used to be, so it keeps the page's globals and runs in document order with
+    // the other two.
+    files: ['app.js', 'analytics.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'script',
+      globals: { ...globals.browser, dataLayer: 'readonly', Sentry: 'readonly' },
+    },
+    rules: bugRules,
+  },
+
+  {
     // The cloud-sync script the page loads next to the app: a classic script in the browser.
     files: ['sync.js'],
     languageOptions: {

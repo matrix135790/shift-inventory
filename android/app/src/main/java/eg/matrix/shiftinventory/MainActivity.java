@@ -45,6 +45,13 @@ public class MainActivity extends Activity {
     private static final String START_URL = "https://matrix135790.github.io/shift-inventory/";
     private static final String SITE_ROOT = "https://matrix135790.github.io/shift-inventory";
     private static final String PACKED_PAGE = "index.html";
+    /* The page's own files, packed next to it. The app is one page plus three scripts, and the
+       wrapper serves each of them from the APK when the network cannot answer, so a phone with no
+       signal opens the app instead of an empty screen. */
+    private static final String[] PACKED_FILES = {
+        "app.js", "analytics.js", "sync.js", "sw.js", "manifest.webmanifest",
+        "icon-192.png", "icon-512.png"
+    };
 
     /* A shop with one bar of signal can hold a request open far longer than anyone waits for an
        app, so the packed page opens the app instead once these run out. */
@@ -114,6 +121,9 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private SharedPreferences prefs;
+    /* Set once the site has failed to answer in this run: the rest of the page's files then come
+       from the APK straight away instead of waiting out a timeout each. */
+    private volatile boolean networkDown;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -324,11 +334,14 @@ public class MainActivity extends Activity {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             String url = request.getUrl().toString();
-            if (!request.isForMainFrame() || !url.startsWith(SITE_ROOT)) {
-                return null;
-            }
+            if (!url.startsWith(SITE_ROOT)) return null;
+            if (request.isForMainFrame()) networkDown = false;
+            String name = packedName(url);
+            if (networkDown && name != null) return packed(name);
             WebResourceResponse live = live(url);
-            return live != null ? live : packed();
+            if (live != null) return live;
+            networkDown = true;
+            return packed(name);
         }
 
         @Override
@@ -379,12 +392,40 @@ public class MainActivity extends Activity {
         }
     }
 
-    /* The page packed in the APK. Null only if it is missing, which would leave the WebView to show
+    /* The file's name inside the APK, for an address of the site: the page itself, one of the
+       scripts and pictures packed next to it, or null for anything else (a guide page, the PDF),
+       which the WebView loads normally. */
+    private static String packedName(String url) {
+        String path = url;
+        int cut = path.indexOf('?');
+        if (cut >= 0) path = path.substring(0, cut);
+        cut = path.indexOf('#');
+        if (cut >= 0) path = path.substring(0, cut);
+        if (!path.startsWith(SITE_ROOT)) return null;
+        path = path.substring(SITE_ROOT.length());
+        while (path.startsWith("/")) path = path.substring(1);
+        if (path.length() == 0 || PACKED_PAGE.equals(path)) return PACKED_PAGE;
+        for (String name : PACKED_FILES) {
+            if (name.equals(path)) return name;
+        }
+        return null;
+    }
+
+    private static String mimeOf(String name) {
+        if (name.endsWith(".html")) return "text/html";
+        if (name.endsWith(".js")) return "application/javascript";
+        if (name.endsWith(".webmanifest")) return "application/manifest+json";
+        if (name.endsWith(".png")) return "image/png";
+        return "application/octet-stream";
+    }
+
+    /* The copy packed in the APK. Null only if it is missing, which would leave the WebView to show
        its own error page. */
-    private WebResourceResponse packed() {
+    private WebResourceResponse packed(String name) {
+        if (name == null) return null;
         try {
-            InputStream page = getAssets().open(PACKED_PAGE);
-            return new WebResourceResponse("text/html", "utf-8", 200, "OK", headers(), page);
+            InputStream page = getAssets().open(name);
+            return new WebResourceResponse(mimeOf(name), "utf-8", 200, "OK", headers(), page);
         } catch (IOException e) {
             return null;
         }
