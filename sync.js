@@ -344,29 +344,72 @@
   function stamp(d) {
     return d ? d.updatedAt || d.startedAt || '' : '';
   }
+  /* ---------- what was deleted ---------- */
+  /* A union of two copies puts back whatever the other side still has, so a shift deleted on this
+     phone came back from every phone that still had it. A deletion is therefore written into the
+     document itself: the id, and when it went. app.js keeps the same record for two tabs on one
+     phone (state.tombs, with tombShifts and tombItems on top of it); this one travels with the
+     document, so a fresh install, another phone and a restore from the cloud all see it. */
+  function tombsOf(d) {
+    var t = (d && d.tombs) || {};
+    return {
+      shifts: (t.shifts && typeof t.shifts === 'object' && t.shifts) || {},
+      items: (t.items && typeof t.items === 'object' && t.items) || {},
+    };
+  }
+  function unionTombs(a, b) {
+    var out = { shifts: {}, items: {} };
+    ['shifts', 'items'].forEach(function (k) {
+      [a[k], b[k]].forEach(function (src) {
+        Object.keys(src || {}).forEach(function (id) {
+          var at = String(src[id] || '');
+          if (!out[k][id] || at > out[k][id]) out[k][id] = at;
+        });
+      });
+    });
+    return out;
+  }
+  /* The copy changed last, so a sale price typed on one phone is not replaced by a phone that still
+     has the old one. With no stamp on either side this phone's copy stays, which is what the app
+     already does between two tabs. */
+  function newer(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    return String(b.editedAt || '') > String(a.editedAt || '') ? b : a;
+  }
+
   /* Union of two copies: nothing is dropped, and for the same shift or draft the newer one wins.
-     Items carry no timestamp, so the copy on this phone wins for the same item id. */
+     An item changed here wins over the same item on the other side by the stamp the app puts on it
+     (markItem in app.js), and a record either side deleted is left out however the other side has it. */
   function merge(local, remote) {
     local = local || blank();
     remote = remote || blank();
-    var items = [],
-      seen = {};
+    var tombs = unionTombs(tombsOf(local), tombsOf(remote));
+    var mine = {},
+      theirs = {};
     (local.items || []).forEach(function (it) {
-      if (it && it.id && !seen[it.id]) {
-        seen[it.id] = 1;
-        items.push(it);
-      }
+      if (it && it.id && !tombs.items[it.id]) mine[it.id] = it;
     });
     (remote.items || []).forEach(function (it) {
-      if (it && it.id && !seen[it.id]) {
-        seen[it.id] = 1;
-        items.push(it);
-      }
+      if (it && it.id && !tombs.items[it.id]) theirs[it.id] = it;
+    });
+    var items = [],
+      seen = {};
+    /* This phone's order is kept; an item only the other side has is added after it. */
+    (local.items || []).forEach(function (it) {
+      if (!it || !it.id || seen[it.id] || tombs.items[it.id]) return;
+      seen[it.id] = 1;
+      items.push(newer(mine[it.id], theirs[it.id]));
+    });
+    (remote.items || []).forEach(function (it) {
+      if (!it || !it.id || seen[it.id] || tombs.items[it.id]) return;
+      seen[it.id] = 1;
+      items.push(newer(mine[it.id], theirs[it.id]));
     });
     var shifts = [],
       seenS = {};
     (local.shifts || []).concat(remote.shifts || []).forEach(function (sh) {
-      if (sh && sh.id && !seenS[sh.id]) {
+      if (sh && sh.id && !seenS[sh.id] && !tombs.shifts[sh.id]) {
         seenS[sh.id] = 1;
         shifts.push(sh);
       }
@@ -377,11 +420,11 @@
     var ld = local.draft,
       rd = remote.draft,
       draft = stamp(rd) > stamp(ld) ? rd : ld || rd;
-    return {
-      items: items.length ? items : local.items || [],
-      shifts: shifts,
-      draft: draft || null,
-    };
+    var out = { items: items, shifts: shifts, draft: draft || null };
+    /* Left out while nothing is deleted, so a document that never had a deletion keeps its shape
+       and the two copies still compare equal. */
+    if (Object.keys(tombs.shifts).length || Object.keys(tombs.items).length) out.tombs = tombs;
+    return out;
   }
 
   function pull() {

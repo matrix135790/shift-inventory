@@ -23,7 +23,11 @@ test('the app opens with the network cut off', async ({ page, context }) => {
   // And with the app's own code: the backup card is drawn by app.js, so a page that opened without
   // it would show the shell and none of the app.
   await page.click('nav.tabs button[data-screen="shifts"]');
-  await expect(page.locator('.backup-disclosure')).toHaveCount(1);
+  // Two cards, both drawn by the app's own code: the backup card app.js writes, and beside it the
+  // cloud-sync card sync.js writes. sync.js is stored with the rest of the page now, so it is there
+  // with no network as well; a page that opened without the app's code would show neither.
+  await expect(page.locator('.backup-disclosure')).toHaveCount(2);
+  await expect(page.locator('#syncCard')).toContainText('المزامنة السحابية');
 
   await context.setOffline(false);
 });
