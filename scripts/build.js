@@ -17,6 +17,8 @@ const out = path.join(root, '_site');
 // service worker and the icons are already small and must stay exactly as written; docs/ holds the
 // Arabic guide PDF and the screenshots GUIDE.md shows.
 const copies = [
+  'app.js',
+  'analytics.js',
   'sync.js',
   'sw.js',
   'manifest.webmanifest',

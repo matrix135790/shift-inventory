@@ -20,6 +20,11 @@ test('the app opens with the network cut off', async ({ page, context }) => {
   await expect(page.locator('#title')).toHaveText('جرد الوردية');
   await expect(page.locator('nav.tabs button[data-screen="home"]')).toBeVisible();
 
+  // And with the app's own code: the backup card is drawn by app.js, so a page that opened without
+  // it would show the shell and none of the app.
+  await page.click('nav.tabs button[data-screen="shifts"]');
+  await expect(page.locator('.backup-disclosure')).toHaveCount(1);
+
   await context.setOffline(false);
 });
 
@@ -38,4 +43,18 @@ test('the phone keeps the page itself, not just the pictures', async ({ page }) 
     return pages;
   });
   expect(stored.length).toBeGreaterThan(0);
+
+  // The app's code is on the phone as well: without it the cached page is an empty shell.
+  const scripts = await page.evaluate(async () => {
+    const names = await caches.keys();
+    const found = [];
+    for (const name of names) {
+      const cache = await caches.open(name);
+      for (const request of await cache.keys()) {
+        if (request.url.endsWith('/app.js')) found.push(request.url);
+      }
+    }
+    return found;
+  });
+  expect(scripts.length).toBeGreaterThan(0);
 });

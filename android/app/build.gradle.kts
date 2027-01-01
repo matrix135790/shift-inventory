@@ -10,6 +10,10 @@ plugins {
 val packedSite = layout.buildDirectory.dir("generated/packedSite")
 val packSite by tasks.registering(Copy::class) {
     from(rootProject.file("../index.html"))
+    from(rootProject.file("../app.js"))
+    from(rootProject.file("../analytics.js"))
+    from(rootProject.file("../sync.js"))
+    from(rootProject.file("../sw.js"))
     from(rootProject.file("../manifest.webmanifest"))
     from(rootProject.file("../icon-192.png"))
     from(rootProject.file("../icon-512.png"))
@@ -37,8 +41,8 @@ android {
         targetSdk = 35
         // Google Play refuses a bundle whose versionCode has already been uploaded, so this number
         // goes up by one for every release.
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
     }
 
     signingConfigs {

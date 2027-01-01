@@ -4,6 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+// The app's own code is a file of its own next to the page; the page's inline blocks are still read
+// too, so the check follows the price parser wherever it is written.
+const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 
 // Pull out every inline <script> body by walking the string, so the file needs no
 // HTML parser (and no regex that looks like one).
@@ -24,7 +27,7 @@ function inlineScriptBodies(source) {
   }
 }
 
-const inlineScripts = inlineScriptBodies(html);
+const inlineScripts = [app].concat(inlineScriptBodies(html));
 const largeInlineScript = inlineScripts.find(
   (source) =>
     /\bfunction\s+parsePrice\s*\(/.test(source) && /\bfunction\s+trimPrice\s*\(/.test(source)
@@ -105,7 +108,7 @@ function extractFunction(source, name) {
 
 let checks;
 try {
-  if (!largeInlineScript) throw new Error('Could not find both functions in an inline script');
+  if (!largeInlineScript) throw new Error('Could not find both functions in the app script');
   const parsePriceSource = extractFunction(largeInlineScript, 'parsePrice');
   const trimPriceSource = extractFunction(largeInlineScript, 'trimPrice');
   const parsePrice = new Function(
