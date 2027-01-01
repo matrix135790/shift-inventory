@@ -88,6 +88,10 @@ dependencies {
     // Sentry project from the site, and this reports the Android side, which the page cannot see.
     // Sentry's free plan needs no billing account.
     implementation("io.sentry:sentry-android:8.16.0")
+
+    // The wrapper's own rules, such as when a sign-in answer has aged out, are plain Java and are
+    // tested on the JVM: no emulator, no device, and the test runs in the same CI job as the build.
+    testImplementation("junit:junit:4.13.2")
 }
 
 // Gradle Play Publisher reads this block only when a publishing task runs. The service account is
