@@ -145,12 +145,17 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new SiteClient());
 
         String fromLink = handoffUrl(getIntent());
+        /* The answer came back once and the page never took it: open the page again with the same
+           code, so he is signed in when he reopens the app. A code that has gone stale is dropped
+           first, and the browser is asked once for a fresh one instead. The check covers a code
+           that arrives through the app's own link as well: Android restores that link when it
+           reopens the app, and a restored link is not a fresh answer. */
+        if (pendingIsStale()) {
+            dropStaleCode();
+            fromLink = null;
+        }
         String target = fromLink;
         if (target == null) {
-            /* The answer came back once and the page never took it: open the page again with the
-               same code, so he is signed in when he reopens the app. A code that has gone stale is
-               dropped first, and the browser is asked once for a fresh one instead. */
-            if (pendingIsStale()) dropStaleCode();
             String pending = prefs.getString(PREF_CODE_URL, "");
             target = pending.length() > 0 ? pending : START_URL;
         }
@@ -166,6 +171,14 @@ public class MainActivity extends Activity {
     protected void onPause() {
         captureSnapshot();
         super.onPause();
+    }
+
+    /* The wait for a fresh answer is picked up every time the app comes back to the foreground,
+       not only on a cold start: pressing Home and reopening used to leave the dead code behind. */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) retryHandoff();
     }
 
     /* The browser comes back while the app is still in memory. */
@@ -239,7 +252,13 @@ public class MainActivity extends Activity {
                could not use is not reopened forever. */
             prefs.edit()
                     .putString(PREF_CODE_URL, url)
-                    .putLong(PREF_CODE_AT, System.currentTimeMillis())
+                    .putLong(
+                            PREF_CODE_AT,
+                            PendingCode.arrivalFor(
+                                    url,
+                                    prefs.getString(PREF_CODE_URL, ""),
+                                    prefs.getLong(PREF_CODE_AT, 0L),
+                                    System.currentTimeMillis()))
                     .remove(PREF_WAITING)
                     .remove(PREF_TRIED)
                     .apply();
@@ -272,14 +291,16 @@ public class MainActivity extends Activity {
        back without another Google round. */
     private void retryHandoff() {
         long at = prefs.getLong(PREF_WAITING, 0L);
-        if (at == 0L) return;
-        if (System.currentTimeMillis() - at > WAITING_MS) {
-            prefs.edit().remove(PREF_WAITING).remove(PREF_TRIED).apply();
+        boolean tried = prefs.getBoolean(PREF_TRIED, false);
+        if (PendingCode.shouldRetry(at, System.currentTimeMillis(), tried, WAITING_MS)) {
+            prefs.edit().putBoolean(PREF_TRIED, true).apply();
+            openInBrowser(START_URL + "?handoff=1");
             return;
         }
-        if (prefs.getBoolean(PREF_TRIED, false)) return;
-        prefs.edit().putBoolean(PREF_TRIED, true).apply();
-        openInBrowser(START_URL + "?handoff=1");
+        /* A wait that has run out is forgotten, so a later failure starts a new one. */
+        if (at != 0L && System.currentTimeMillis() - at > WAITING_MS) {
+            prefs.edit().remove(PREF_WAITING).remove(PREF_TRIED).apply();
+        }
     }
 
     private void openInBrowser(String url) {
