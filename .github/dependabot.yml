@@ -8,6 +8,14 @@ updates:
     schedule:
       interval: 'weekly'
     open-pull-requests-limit: 5
+    groups:
+      # One pull request for every minor and patch bump, so routine updates
+      # arrive together instead of as a PR per package.
+      npm-minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - 'minor'
+          - 'patch'
 
   # The actions used by the workflows in .github/workflows/.
   - package-ecosystem: 'github-actions'
@@ -16,3 +24,9 @@ updates:
     schedule:
       interval: 'weekly'
     open-pull-requests-limit: 5
+    groups:
+      actions-minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - 'minor'
+          - 'patch'
