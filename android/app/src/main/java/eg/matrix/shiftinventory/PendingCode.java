@@ -28,4 +28,30 @@ final class PendingCode {
         if (arrivedAt <= 0L) return true;
         return now - arrivedAt > STALE_MS;
     }
+
+    /**
+     * The arrival time to keep for an answer that has just come in.
+     *
+     * <p>Android restores the launch link when it kills and reopens the app, so the same code can
+     * arrive twice. A code that is already held keeps the time it first arrived: a restored link
+     * must not look fresher than the answer inside it.
+     */
+    static long arrivalFor(String incoming, String held, long heldAt, long now) {
+        if (incoming != null && incoming.equals(held)) return heldAt;
+        return now;
+    }
+
+    /**
+     * Whether the wait for a fresh answer should open the browser again, on every foreground and
+     * not only on a cold start.
+     *
+     * @param waitingAt when the wrapper started waiting, in milliseconds, or 0 when it is not
+     * @param tried whether the browser has already been opened for this wait
+     * @param windowMs how long a wait stays worth retrying
+     */
+    static boolean shouldRetry(long waitingAt, long now, boolean tried, long windowMs) {
+        if (waitingAt <= 0L) return false;
+        if (now - waitingAt > windowMs) return false;
+        return !tried;
+    }
 }
