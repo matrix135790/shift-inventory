@@ -41,8 +41,8 @@ android {
         targetSdk = 35
         // Google Play refuses a bundle whose versionCode has already been uploaded, so this number
         // goes up by one for every release.
-        versionCode = 6
-        versionName = "1.4.1"
+        versionCode = 7
+        versionName = "1.4.2"
     }
 
     signingConfigs {

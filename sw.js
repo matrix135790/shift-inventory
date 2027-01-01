@@ -1,7 +1,7 @@
 /* A service worker is one classic script with no page to share its scope with, so its top-level
    declarations are the worker's own globals. */
 /* eslint-disable no-implicit-globals */
-var CACHE = 'shift-inv-v19';
+var CACHE = 'shift-inv-v20';
 /* How long the network gets to answer a navigation before the copy already on the phone opens the
    app instead. A dead connection, a captive portal or one bar of signal in the shop can hold a
    request open far longer than anyone waits for an app to open, so the cached page wins after this
@@ -11,6 +11,7 @@ var ASSETS = [
   './',
   './index.html',
   './app.js',
+  './sync.js',
   './analytics.js',
   './manifest.webmanifest',
   './icon-192.png',

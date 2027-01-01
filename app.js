@@ -314,6 +314,9 @@ Map every separator to "." and stop at a second one, so "12,5" is 12.5 and never
         name: nm || 'صنف ' + (i + 1),
         sell: num(it.sell),
         hidden: !!it.hidden,
+        /* When this item was last changed. The cloud sync compares it with the other phone's copy,
+              so a price typed here is not replaced by a phone that still has the old one. */
+        editedAt: String(it.editedAt || ''),
       };
     });
     /* Nothing is ever put in for him: a new phone starts with an empty list, and the shop's own
@@ -357,6 +360,9 @@ Map every separator to "." and stop at a second one, so "12,5" is 12.5 and never
         if (sh.editedAt) out.editedAt = sh.editedAt;
         return out;
       });
+    /* What was deleted, kept with the data itself, so a phone that still has the record cannot put
+          it back and the cloud copy carries the deletion to every other phone. */
+    s.tombs = tombsFrom(s.tombs);
     s.draft = s.draft || null;
     /* Older versions saved this marker inside the payload, which made the restore toast repeat forever. */
     if ('_fromBackup' in s) delete s._fromBackup;
@@ -398,6 +404,44 @@ Map every separator to "." and stop at a second one, so "12,5" is 12.5 and never
   var tombShifts = {},
     tombItems = {},
     dirtyItems = {};
+  /* The deletions as they are saved: an id and when it went. */
+  function tombsFrom(t) {
+    t = t && typeof t === 'object' ? t : {};
+    var out = { shifts: {}, items: {} };
+    ['shifts', 'items'].forEach(function (k) {
+      var src = t[k];
+      if (!src || typeof src !== 'object') return;
+      Object.keys(src).forEach(function (id) {
+        if (id) out[k][id] = String(src[id] || '');
+      });
+    });
+    return out;
+  }
+  /* Both copies' deletions, the newer stamp winning for one id. */
+  function tombsUnion(a, b) {
+    var out = tombsFrom(a),
+      add = tombsFrom(b);
+    ['shifts', 'items'].forEach(function (k) {
+      Object.keys(add[k]).forEach(function (id) {
+        if (!out[k][id] || add[k][id] > out[k][id]) out[k][id] = add[k][id];
+      });
+    });
+    return out;
+  }
+  /* The deletions live in the saved data, so the two-tab merge here and the phone-to-phone merge
+     in sync.js read one record instead of two. */
+  function bindTombs() {
+    state.tombs = tombsFrom(state.tombs);
+    tombShifts = state.tombs.shifts;
+    tombItems = state.tombs.items;
+  }
+  /* An item the person just changed: this tab keeps its own copy in a two-tab merge, and the stamp
+     lets the cloud sync tell the phone that made the change from one that still has the old value. */
+  function markItem(it) {
+    if (!it || !it.id) return;
+    dirtyItems[it.id] = 1;
+    it.editedAt = new Date().toISOString();
+  }
   /* Two tabs share one store: keep both sides' records, drop what was deleted here, and let the tab that
 actually edited an item keep its version. */
   function mergeForeign(other) {
@@ -407,15 +451,17 @@ actually edited an item keep its version. */
       seen = {},
       seenI = {},
       theirs = {},
-      mine = {};
+      mine = {},
+      /* A shift or item deleted in either tab stays deleted. */
+      tombs = tombsUnion(state.tombs, other.tombs);
     (state.shifts || []).forEach(function (s) {
-      if (s && s.id && !seen[s.id]) {
+      if (s && s.id && !seen[s.id] && !tombs.shifts[s.id]) {
         seen[s.id] = 1;
         shifts.push(s);
       }
     });
     (other.shifts || []).forEach(function (s) {
-      if (s && s.id && !seen[s.id] && !tombShifts[s.id]) {
+      if (s && s.id && !seen[s.id] && !tombs.shifts[s.id]) {
         seen[s.id] = 1;
         shifts.push(s);
       }
@@ -424,10 +470,10 @@ actually edited an item keep its version. */
       return String(b.savedAt || '').localeCompare(String(a.savedAt || ''));
     });
     (other.items || []).forEach(function (it) {
-      if (it && it.id && !tombItems[it.id]) theirs[it.id] = it;
+      if (it && it.id && !tombs.items[it.id]) theirs[it.id] = it;
     });
     (state.items || []).forEach(function (it) {
-      if (it && it.id && !tombItems[it.id]) mine[it.id] = it;
+      if (it && it.id && !tombs.items[it.id]) mine[it.id] = it;
     });
     function put(id) {
       if (seenI[id]) return;
@@ -454,6 +500,7 @@ actually edited an item keep its version. */
       items: items.length ? items : state.items,
       shifts: shifts.length ? shifts : state.shifts,
       draft: draft,
+      tombs: tombs,
     };
   }
   function save() {
@@ -473,6 +520,7 @@ actually edited an item keep its version. */
       }
       if (other) {
         state = mergeForeign(other);
+        bindTombs();
         try {
           str = JSON.stringify(state);
         } catch (e) {
@@ -1334,7 +1382,7 @@ actually edited an item keep its version. */
           var wasNewest = state.shifts.length && state.shifts[0].id === sh.id;
           /* Read the draft before the shift leaves the list: carried() still points at it, so an untouched draft reads as empty. */
           var draftTouched = draftHasData();
-          tombShifts[sh.id] = 1;
+          tombShifts[sh.id] = new Date().toISOString();
           state.shifts = state.shifts.filter(function (s) {
             return s.id !== sh.id;
           });
@@ -2555,8 +2603,9 @@ call — Chrome drops the tap's activation on an await and the sheet then never 
         }
       }
       ensureDraft();
-      tombShifts = {};
-      tombItems = {};
+      /* A restore is the whole of what is on the phone now, so nothing stays marked as deleted. */
+      state.tombs = { shifts: {}, items: {} };
+      bindTombs();
       /* A restore replaces everything on purpose, so it is written as-is and not merged with another tab. */
       lastSync = readKey(KEY);
       if (!save()) {
@@ -3337,14 +3386,14 @@ would drop the focus on an element that is about to be hidden, and a count field
       var nm = String(inp.value || '');
       if (nm.trim() !== '') {
         it.name = nm;
-        dirtyItems[it.id] = 1;
+        markItem(it);
         saveSoon();
       }
       return;
     }
     var v = parsePrice(inp.value);
     it[f] = v === '' ? 0 : Number(v);
-    dirtyItems[it.id] = 1;
+    markItem(it);
     saveSoon();
   });
   $('itemsList').addEventListener('focusin', function (e) {
@@ -3374,14 +3423,14 @@ would drop the focus on an element that is about to be hidden, and a count field
         var back = nameUndo[it.id] || it.name;
         it.name = back;
         inp.value = back;
-        dirtyItems[it.id] = 1;
+        markItem(it);
         save();
         toast('الاسم مينفعش يبقى فاضي');
         return;
       }
       it.name = v;
       inp.value = v;
-      dirtyItems[it.id] = 1;
+      markItem(it);
       save();
       toast('اتغيّر الاسم');
       return;
@@ -3391,7 +3440,7 @@ would drop the focus on an element that is about to be hidden, and a count field
       var was = inp.dataset.sellWas;
       it.sell = pv === '' ? 0 : Number(pv);
       inp.value = pv === '' ? '' : String(it.sell);
-      dirtyItems[it.id] = 1;
+      markItem(it);
       save();
       delete inp.dataset.sellWas;
       if (
@@ -3424,7 +3473,7 @@ would drop the focus on an element that is about to be hidden, and a count field
     }
     if (act === 'hide') {
       it.hidden = !it.hidden;
-      dirtyItems[it.id] = 1;
+      markItem(it);
       save();
       renderItems();
       return;
@@ -3434,7 +3483,7 @@ would drop the focus on an element that is about to be hidden, and a count field
         'تمسح «' + it.name + '» من القائمة؟\nالورديات المحفوظة مش هتتأثر.',
         function (ok) {
           if (!ok) return;
-          tombItems[it.id] = 1;
+          tombItems[it.id] = new Date().toISOString();
           state.items = state.items.filter(function (x) {
             return x.id !== it.id;
           });
@@ -3601,6 +3650,7 @@ would drop the focus on an element that is about to be hidden, and a count field
     /* An open question is about the state it was asked on: the other tab's write lands after it is answered. */
     dlgDefer(function () {
       state = load();
+      bindTombs();
       lastSync = readKey(KEY);
       ensureDraft();
       go(screen);
@@ -3620,6 +3670,7 @@ would drop the focus on an element that is about to be hidden, and a count field
   /* ---------- boot ---------- */
   hInit();
   state = load();
+  bindTombs();
   var recoveredFromBackup = false;
   if (state.__recovered) {
     recoveredFromBackup = true;
