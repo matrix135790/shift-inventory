@@ -102,6 +102,12 @@ jobs:
         working-directory: android
         run: gradle :app:assembleDebug --console=plain
 
+      # The wrapper's own rules (for example when a sign-in answer has aged out) run on the JVM, so
+      # they are checked here on every change instead of waiting for a phone to prove them.
+      - name: Run the wrapper's unit tests
+        working-directory: android
+        run: gradle :app:testDebugUnitTest --console=plain
+
       - name: Build the release bundle
         working-directory: android
         env:

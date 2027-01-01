@@ -214,6 +214,14 @@
           render();
           syncNow();
         } else {
+          /* The wrapper is holding this code and would open it again on the next launch. Tell it the
+             exchange failed so it drops the dead code and asks the browser once more instead. */
+          var a = app();
+          if (a && a.handoffFailed) {
+            try {
+              a.handoffFailed();
+            } catch (e) {}
+          }
           toast('الدخول مش كامل. جرّب تاني.');
         }
       }

@@ -75,6 +75,9 @@ public class MainActivity extends Activity {
     private static final String PREFS = "shift-inventory";
     private static final String PREF_SESSION = "session";
     private static final String PREF_CODE_URL = "signin-code-url";
+    /* When the answer above arrived. A code is good for minutes, not hours: one this old is dead,
+       and opening it forever would leave the app stuck instead of asking the browser again. */
+    private static final String PREF_CODE_AT = "signin-code-at";
     private static final String PREF_WAITING = "signin-waiting-at";
     private static final String PREF_TRIED = "signin-handoff-tried";
 
@@ -145,7 +148,9 @@ public class MainActivity extends Activity {
         String target = fromLink;
         if (target == null) {
             /* The answer came back once and the page never took it: open the page again with the
-               same code, so he is signed in when he reopens the app. */
+               same code, so he is signed in when he reopens the app. A code that has gone stale is
+               dropped first, and the browser is asked once for a fresh one instead. */
+            if (pendingIsStale()) dropStaleCode();
             String pending = prefs.getString(PREF_CODE_URL, "");
             target = pending.length() > 0 ? pending : START_URL;
         }
@@ -230,14 +235,36 @@ public class MainActivity extends Activity {
         }
         if (url != null) {
             /* Kept until the page has actually taken it, so a hand-off that arrives while the app
-               is closing is not lost. */
+               is closing is not lost. Its arrival time is kept with it, so an answer that the page
+               could not use is not reopened forever. */
             prefs.edit()
                     .putString(PREF_CODE_URL, url)
+                    .putLong(PREF_CODE_AT, System.currentTimeMillis())
                     .remove(PREF_WAITING)
                     .remove(PREF_TRIED)
                     .apply();
         }
         return url;
+    }
+
+    /* Whether the answer the wrapper is holding has aged out. A missing arrival time counts as
+       stale: it is the state an older version of the app left behind. */
+    private boolean pendingIsStale() {
+        return PendingCode.isStale(
+                prefs.getString(PREF_CODE_URL, "").length() > 0,
+                prefs.getLong(PREF_CODE_AT, 0L),
+                System.currentTimeMillis());
+    }
+
+    /* Throw the dead answer away and ask the browser for a fresh one on this open, exactly as if he
+       had just started the sign-in and gone to the browser. */
+    private void dropStaleCode() {
+        prefs.edit()
+                .remove(PREF_CODE_URL)
+                .remove(PREF_CODE_AT)
+                .putLong(PREF_WAITING, System.currentTimeMillis())
+                .remove(PREF_TRIED)
+                .apply();
     }
 
     /* He started a sign-in, went to the browser and nothing came back. On the next open the browser
@@ -288,7 +315,20 @@ public class MainActivity extends Activity {
             prefs.edit()
                     .putString(PREF_SESSION, json)
                     .remove(PREF_CODE_URL)
+                    .remove(PREF_CODE_AT)
                     .remove(PREF_WAITING)
+                    .remove(PREF_TRIED)
+                    .apply();
+        }
+
+        /* The page took the code and the exchange was refused: the code is dead, so the wrapper must
+           not open it again. It is dropped, and the next open asks the browser once for another. */
+        @JavascriptInterface
+        public void handoffFailed() {
+            prefs.edit()
+                    .remove(PREF_CODE_URL)
+                    .remove(PREF_CODE_AT)
+                    .putLong(PREF_WAITING, System.currentTimeMillis())
                     .remove(PREF_TRIED)
                     .apply();
         }
@@ -298,6 +338,7 @@ public class MainActivity extends Activity {
             prefs.edit()
                     .remove(PREF_SESSION)
                     .remove(PREF_CODE_URL)
+                    .remove(PREF_CODE_AT)
                     .remove(PREF_WAITING)
                     .remove(PREF_TRIED)
                     .apply();
