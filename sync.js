@@ -24,6 +24,21 @@
      code stays as the fallback for a phone where the Google flow cannot run. */
   var GOOGLE_READY = true;
 
+  /* ---------- inside the Android app ---------- */
+  /* The Android app is a WebView around this page, and Google refuses its sign-in screen inside a
+     WebView: it reads the wrapper as an unsafe browser and stops. So inside the app the Google
+     button asks the wrapper to open the sign-in in the phone's own browser, and the answer comes
+     back on the app's own address (eg.matrix.shiftinventory://auth). The page knows where it is by
+     the marker the wrapper adds to its user agent, and talks to the wrapper through the bridge it
+     installs; in an ordinary browser neither exists and nothing here changes. */
+  var APP = / ShiftInventoryApp\/(\d+)/.test(navigator.userAgent || '');
+  var HANDOFF = 'eg.matrix.shiftinventory://auth';
+  var PK = SK + '.pending'; /* the code the app is still owed, kept by the browser that got it */
+
+  function app() {
+    return APP && window.ShiftAppBridge ? window.ShiftAppBridge : null;
+  }
+
   function readRaw(k) {
     try {
       return localStorage.getItem(k);
@@ -97,14 +112,46 @@
       at: (S && S.at) || '',
     };
     writeRaw(SK, JSON.stringify(S));
+    /* The wrapper keeps its own copy: it is what signs the app in again if this storage is ever
+       lost, or if the page never took the hand-off. */
+    var a = app();
+    if (a && typeof a.saveSession === 'function') {
+      try {
+        a.saveSession(JSON.stringify(S));
+      } catch (e) {}
+    }
   }
   function signOut() {
     S = null;
     try {
       localStorage.removeItem(SK);
     } catch (e) {}
+    var a = app();
+    if (a && typeof a.clearSession === 'function') {
+      try {
+        a.clearSession();
+      } catch (e) {}
+    }
     lastPushed = null;
     render();
+  }
+  /* A session the wrapper was handed earlier, for an app that opens without one. */
+  function restoreFromApp() {
+    var a = app();
+    if (!a || typeof a.restore !== 'function') return;
+    var d;
+    try {
+      d = JSON.parse(a.restore() || 'null');
+    } catch (e) {
+      return;
+    }
+    if (!d || !d.access) return;
+    setSession({
+      access_token: d.access,
+      refresh_token: d.refresh,
+      expires_in: Math.max(0, (d.exp || 0) - now()),
+      user: { id: d.uid, email: d.email },
+    });
   }
   /* The access token lasts an hour; the refresh token is what keeps the phone signed in. */
   function ensureToken() {
@@ -127,13 +174,22 @@
     var v = randomVerifier();
     writeRaw(VK, v);
     sha256(v).then(function (challenge) {
-      location.href =
+      var url =
         SB +
         '/auth/v1/authorize?provider=google&redirect_to=' +
         encodeURIComponent(location.origin + location.pathname) +
         '&code_challenge=' +
         challenge +
         '&code_challenge_method=s256';
+      var a = app();
+      /* Inside the app the browser takes it: Google will not show its sign-in in a WebView. */
+      if (a && typeof a.openAuth === 'function') {
+        try {
+          a.openAuth(url);
+          return;
+        } catch (e) {}
+      }
+      location.href = url;
     });
   }
   /* Coming back from Google: the code in the address bar is swapped for a session. */
@@ -208,6 +264,69 @@
     syncNow();
     toast('دخلت. البيانات بقت على النت كمان.');
     return true;
+  }
+
+  /* ---------- handing the session back to the app ---------- */
+  /* The sign-in happened in the phone's browser, so the session is in that browser and the app is
+     still signed out. The answer belongs to the app, so the page puts a way back on screen and the
+     wrapper opens itself on it. A code this window cannot redeem (no verifier here) is the app's
+     own sign-in; a hand-off the app asked for carries whatever this browser holds. */
+  function handBack() {
+    if (APP) return false;
+    var code = '';
+    try {
+      code = new URLSearchParams(location.search).get('code') || '';
+    } catch (e) {}
+    var asked = false;
+    try {
+      asked = new URLSearchParams(location.search).get('handoff') === '1';
+    } catch (e) {}
+    if (!code && !asked) return false;
+
+    var target = '';
+    if (code && !readRaw(VK)) {
+      writeRaw(PK, code);
+      target = HANDOFF + '?code=' + encodeURIComponent(code);
+    } else if (asked) {
+      var pending = readRaw(PK);
+      var frag = String(location.hash || '').replace(/^#/, '');
+      if (pending) target = HANDOFF + '?code=' + encodeURIComponent(pending);
+      else if (S && S.access) target = HANDOFF + '#' + sessionFragment(S);
+      else if (/(^|&)access_token=/.test(frag)) target = HANDOFF + '#' + frag;
+    }
+    if (!target) return false;
+    handBackScreen(target);
+    return true;
+  }
+  /* The session this browser is holding, written the way the page reads one back. */
+  function sessionFragment(s) {
+    return (
+      'access_token=' +
+      encodeURIComponent(s.access) +
+      '&refresh_token=' +
+      encodeURIComponent(s.refresh || '') +
+      '&expires_in=' +
+      Math.max(0, (s.exp || 0) - now())
+    );
+  }
+  /* One button, on the app's own address. Not taken by itself: a phone with no app to open the
+     address would replace this screen with an error page and leave nothing to press. */
+  function handBackScreen(target) {
+    var d = document.createElement('div');
+    d.id = 'syncHandBack';
+    d.setAttribute('role', 'dialog');
+    d.style.cssText =
+      'position:fixed;inset:0;z-index:99999;background:var(--bg,#f4f7f6);color:var(--ink,#132522);' +
+      'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;' +
+      'padding:24px;text-align:center';
+    d.innerHTML =
+      '<div style="font-size:22px;font-weight:700">تم الدخول ✓</div>' +
+      '<div style="color:var(--muted,#61736f);line-height:1.8;max-width:22rem">' +
+      'الدخول تم في المتصفح. ارجع لتطبيق جرد الوردية عشان تكمّل من جواه.</div>' +
+      '<a class="btn wide" id="syncHandBackGo" href="' +
+      esc(target) +
+      '" style="display:block;text-decoration:none;max-width:20rem;width:100%">افتح التطبيق</a>';
+    document.body.appendChild(d);
   }
 
   /* ---------- the document ---------- */
@@ -592,8 +711,11 @@
   }
 
   function boot() {
-    finishRedirect();
-    finishEmailLink();
+    if (!S) restoreFromApp();
+    if (!handBack()) {
+      finishRedirect();
+      finishEmailLink();
+    }
     placeCard();
     new MutationObserver(function () {
       placeCard();

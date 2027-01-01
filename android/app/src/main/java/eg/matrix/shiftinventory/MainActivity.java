@@ -2,9 +2,14 @@ package eg.matrix.shiftinventory;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -48,6 +53,28 @@ public class MainActivity extends Activity {
 
     private static final int REQUEST_NOTIFICATIONS = 1;
 
+    /* ---------- the sign-in ---------- */
+    /* Google will not show its sign-in screen inside a WebView: it reads the wrapper as an unsafe
+       browser and stops, which is why the Google button inside the app never worked. The page asks
+       the wrapper for the phone's own browser instead, and the browser comes back on this app's own
+       address. What crosses back is the one-time code, which is useless without the verifier the
+       page kept: that never leaves the app. */
+    private static final String HANDOFF_SCHEME = "eg.matrix.shiftinventory";
+    private static final String HANDOFF_HOST = "auth";
+    /* The page's marker for "I am inside the wrapper". It is how the page knows to ask for the
+       browser at all, so it has to be in the user agent before the page loads. */
+    private static final String UA_MARK = " ShiftInventoryApp/2";
+
+    private static final String PREFS = "shift-inventory";
+    private static final String PREF_SESSION = "session";
+    private static final String PREF_CODE_URL = "signin-code-url";
+    private static final String PREF_WAITING = "signin-waiting-at";
+    private static final String PREF_TRIED = "signin-handoff-tried";
+
+    /* A sign-in left half-done deserves one more try, not a permanent state: after this the app
+       opens normally and the button is there to press again. */
+    private static final long WAITING_MS = 30L * 60L * 1000L;
+
     /* Reads the page's own stored document and turns it into the few lines NotifyPlan needs. Kept as
        plain strings, not a template: the wrapper ships to phones with older Java than a text block
        needs. An unreadable document returns an empty string, which leaves the notifications quiet
@@ -86,20 +113,36 @@ public class MainActivity extends Activity {
                     + "}catch(e){return '';}})()";
 
     private WebView web;
+    private SharedPreferences prefs;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         askForNotifications();
 
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + UA_MARK);
+        /* The page drives the browser and keeps the session the wrapper is holding; both are the
+           app's own plumbing, not a general bridge to the phone. */
+        web.addJavascriptInterface(new Bridge(), "ShiftAppBridge");
         web.setWebViewClient(new SiteClient());
-        web.loadUrl(START_URL);
 
+        String fromLink = handoffUrl(getIntent());
+        String target = fromLink;
+        if (target == null) {
+            /* The answer came back once and the page never took it: open the page again with the
+               same code, so he is signed in when he reopens the app. */
+            String pending = prefs.getString(PREF_CODE_URL, "");
+            target = pending.length() > 0 ? pending : START_URL;
+        }
+        web.loadUrl(target);
         setContentView(web);
+
+        if (START_URL.equals(target)) retryHandoff();
     }
 
     /* The app's own data changes while the user is in it, and a notification can only be honest
@@ -108,6 +151,15 @@ public class MainActivity extends Activity {
     protected void onPause() {
         captureSnapshot();
         super.onPause();
+    }
+
+    /* The browser comes back while the app is still in memory. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String url = handoffUrl(intent);
+        if (url != null && web != null) web.loadUrl(url);
     }
 
     private void captureSnapshot() {
@@ -146,6 +198,107 @@ public class MainActivity extends Activity {
         requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
     }
 
+    /* ---------- the sign-in, wrapper side ---------- */
+
+    /* The address the app is opened on when the browser has an answer for it, turned into the page
+       address that takes it: the code goes back in the query, the emailed session in the fragment,
+       both of which the page already knows how to read. Null when the app was opened normally. */
+    private String handoffUrl(Intent intent) {
+        if (intent == null || intent.getData() == null) return null;
+        Uri data = intent.getData();
+        if (!HANDOFF_SCHEME.equals(data.getScheme())) return null;
+        if (!HANDOFF_HOST.equals(data.getHost())) return null;
+        String url = null;
+        String code = data.getQueryParameter("code");
+        if (code != null && code.length() > 0) {
+            url = START_URL + "?code=" + Uri.encode(code);
+        } else {
+            String fragment = data.getFragment();
+            if (fragment != null && fragment.contains("access_token=")) {
+                url = START_URL + "#" + fragment;
+            }
+        }
+        if (url != null) {
+            /* Kept until the page has actually taken it, so a hand-off that arrives while the app
+               is closing is not lost. */
+            prefs.edit()
+                    .putString(PREF_CODE_URL, url)
+                    .remove(PREF_WAITING)
+                    .remove(PREF_TRIED)
+                    .apply();
+        }
+        return url;
+    }
+
+    /* He started a sign-in, went to the browser and nothing came back. On the next open the browser
+       is asked once for the session it is holding: the page there still has the code, so it comes
+       back without another Google round. */
+    private void retryHandoff() {
+        long at = prefs.getLong(PREF_WAITING, 0L);
+        if (at == 0L) return;
+        if (System.currentTimeMillis() - at > WAITING_MS) {
+            prefs.edit().remove(PREF_WAITING).remove(PREF_TRIED).apply();
+            return;
+        }
+        if (prefs.getBoolean(PREF_TRIED, false)) return;
+        prefs.edit().putBoolean(PREF_TRIED, true).apply();
+        openInBrowser(START_URL + "?handoff=1");
+    }
+
+    private void openInBrowser(String url) {
+        prefs.edit().putLong(PREF_WAITING, System.currentTimeMillis()).apply();
+        Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        view.addCategory(Intent.CATEGORY_BROWSABLE);
+        view.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(view);
+        } catch (ActivityNotFoundException e) {
+            /* No browser on the phone: the WebView is the only place left, so try the page there. */
+            if (web != null) web.loadUrl(url);
+        }
+    }
+
+    /* What the page can call. Small on purpose: open a sign-in, and keep the session it produced. */
+    public class Bridge {
+
+        @JavascriptInterface
+        public void openAuth(final String url) {
+            runOnUiThread(
+                    new Runnable() {
+                        @Override
+                        public void run() {
+                            prefs.edit().remove(PREF_TRIED).apply();
+                            openInBrowser(url);
+                        }
+                    });
+        }
+
+        @JavascriptInterface
+        public void saveSession(String json) {
+            prefs.edit()
+                    .putString(PREF_SESSION, json)
+                    .remove(PREF_CODE_URL)
+                    .remove(PREF_WAITING)
+                    .remove(PREF_TRIED)
+                    .apply();
+        }
+
+        @JavascriptInterface
+        public void clearSession() {
+            prefs.edit()
+                    .remove(PREF_SESSION)
+                    .remove(PREF_CODE_URL)
+                    .remove(PREF_WAITING)
+                    .remove(PREF_TRIED)
+                    .apply();
+        }
+
+        @JavascriptInterface
+        public String restore() {
+            return prefs.getString(PREF_SESSION, "");
+        }
+    }
+
     private static Map<String, String> headers() {
         /* The page and its copy are checked on every open, so neither the WebView's cache nor an
            intermediate one may answer for them. */
@@ -155,6 +308,18 @@ public class MainActivity extends Activity {
     }
 
     private final class SiteClient extends WebViewClient {
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            String url = request.getUrl().toString();
+            /* A page still trying to open the sign-in inside the wrapper (an older copy of the page,
+               or a browser that ignored the bridge): the phone's browser has to take it. */
+            if (url.contains("/auth/v1/authorize")) {
+                openInBrowser(url);
+                return true;
+            }
+            return false;
+        }
 
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {

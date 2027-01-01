@@ -19,11 +19,24 @@
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTask">
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- The sign-in comes back from the phone's browser on this address, because Google
+                 refuses to show its sign-in inside a WebView. singleTask above is what makes it
+                 reach the app already running instead of starting a second copy. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="eg.matrix.shiftinventory"
+                    android:host="auth" />
             </intent-filter>
         </activity>
 
