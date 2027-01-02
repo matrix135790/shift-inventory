@@ -377,10 +377,22 @@
     if (!b) return a;
     return String(b.editedAt || '') > String(a.editedAt || '') ? b : a;
   }
+  /* A shift's own stamp: when its counts were last corrected, otherwise when it was saved. Two phones
+     hold the same savedAt for the same sheet, so this only separates a corrected sheet from an older
+     copy of it. With neither side stamped the copy on this phone stays, as it always has. */
+  function shiftStamp(sh) {
+    return sh ? String(sh.editedAt || sh.savedAt || '') : '';
+  }
+  function newerShift(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    return shiftStamp(b) > shiftStamp(a) ? b : a;
+  }
 
   /* Union of two copies: nothing is dropped, and for the same shift or draft the newer one wins.
      An item changed here wins over the same item on the other side by the stamp the app puts on it
-     (markItem in app.js), and a record either side deleted is left out however the other side has it. */
+     (markItem in app.js), a shift whose counts were corrected wins by the same rule, and a record
+     either side deleted is left out however the other side has it. */
   function merge(local, remote) {
     local = local || blank();
     remote = remote || blank();
@@ -407,11 +419,21 @@
       items.push(newer(mine[it.id], theirs[it.id]));
     });
     var shifts = [],
-      seenS = {};
+      seenS = {},
+      mineS = {},
+      theirsS = {};
+    (local.shifts || []).forEach(function (sh) {
+      if (sh && sh.id && !tombs.shifts[sh.id]) mineS[sh.id] = sh;
+    });
+    (remote.shifts || []).forEach(function (sh) {
+      if (sh && sh.id && !tombs.shifts[sh.id]) theirsS[sh.id] = sh;
+    });
+    /* This phone's order is kept, and for a shift both sides hold the copy changed last wins: a count
+       corrected on one phone is not put back by a phone that still has the old sheet. */
     (local.shifts || []).concat(remote.shifts || []).forEach(function (sh) {
       if (sh && sh.id && !seenS[sh.id] && !tombs.shifts[sh.id]) {
         seenS[sh.id] = 1;
-        shifts.push(sh);
+        shifts.push(newerShift(mineS[sh.id], theirsS[sh.id]));
       }
     });
     shifts.sort(function (a, b) {
