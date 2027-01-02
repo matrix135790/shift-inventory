@@ -120,3 +120,16 @@ test('a session the page gets in the app is handed to the wrapper to keep', asyn
   expect(await page.evaluate(() => JSON.parse(window.__saved).access)).toBe('tok-3');
   await context.close();
 });
+
+test('a session handed back to a page that is already open is still taken', async ({ browser }) => {
+  const { context, page } = await openInApp(browser);
+  await page.goto('/');
+  // The wrapper hands a session back by loading this same page with only the fragment changed,
+  // and a fragment change does not reload the page: the session has to be read on the spot.
+  await page.evaluate(() => {
+    location.hash = 'access_token=tok-4&refresh_token=ref-4&expires_in=3600';
+  });
+  await page.waitForFunction(() => window.__saved !== '');
+  expect(await page.evaluate(() => JSON.parse(window.__saved).access)).toBe('tok-4');
+  await context.close();
+});
