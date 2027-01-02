@@ -235,9 +235,14 @@ test.describe('cloud sync', () => {
         return doc && doc.shifts[0] ? doc.shifts[0].lines[0].close : null;
       })
       .toBe(14);
-    // The money follows the corrected count: 6 sold at 70, not 4.
-    const doc = await storedDoc(page);
-    expect(doc.shifts[0].totals.money).toBe(420);
+    // The money follows the corrected count: 6 sold at 70, not 4. Read through storedOrNull: the app
+    // reloads itself once when it takes the cloud copy, and a read can land in the middle of that.
+    await expect
+      .poll(async () => {
+        const doc = await storedOrNull(page);
+        return doc && doc.shifts[0] && doc.shifts[0].totals ? doc.shifts[0].totals.money : null;
+      })
+      .toBe(420);
     await expect.poll(() => c.row.doc.shifts[0].lines[0].close).toBe(14);
     expect(c.row.doc.shifts[0].editedAt).toBe(correctedAt);
     await stale.close();
