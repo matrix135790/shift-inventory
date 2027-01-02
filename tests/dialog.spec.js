@@ -352,3 +352,50 @@ test('a stale copy saving last keeps the newer open shift', async ({ page, conte
   await page.waitForTimeout(300);
   expect((await state(page)).draft.lines.i1.close).toBe(7);
 });
+
+// The same rule for a sheet already saved: correcting a saved shift's counts in one copy must not be
+// put back by a copy that is still holding the old sheet and saves after it.
+test('a corrected sheet is not put back by a copy that saves the old one', async ({
+  page,
+  context,
+}) => {
+  const correctedAt = '2026-12-31T20:05:00.000Z';
+  // The store as it is after the correction was saved: 6 sold per item, not 4, and the stamp that
+  // says when it was corrected.
+  const fixed = savedShift('s1');
+  fixed.lines.forEach((l) => {
+    l.close = 14;
+    l.sold = 6;
+    l.money = 6 * l.sell;
+  });
+  fixed.totals = { qty: 18, money: 1080, counted: 3 };
+  fixed.editedAt = correctedAt;
+
+  // This copy opened before the correction and still holds the old sheet. It is mid-typing, which is
+  // what keeps it from re-reading the other copy's write before it saves.
+  await seed(page, { items: ITEMS, shifts: [savedShift('s1')], draft: null });
+  await page.goto('/');
+  await page.click('nav.tabs button[data-screen="items"]');
+  await page.locator('.irow[data-id="i3"] input[data-f="sell"]').click();
+
+  // The corrected sheet is what the other copy saved.
+  const other = await context.newPage();
+  await other.goto('/');
+  await other.evaluate(
+    ([k, st]) => {
+      localStorage.setItem(k, JSON.stringify(st));
+    },
+    [KEY, { items: ITEMS, shifts: [fixed], draft: null }]
+  );
+  await page.waitForTimeout(400);
+
+  // Saving here merges the two copies, and the corrected sheet has to survive it.
+  await page.locator('.irow[data-id="i3"] button[data-act="hide"]').click();
+  await page.waitForTimeout(400);
+
+  const st = await state(page);
+  const s1 = st.shifts.find((s) => s.id === 's1');
+  expect(s1.lines[0].close).toBe(14);
+  expect(s1.totals.money).toBe(1080);
+  expect(s1.editedAt).toBe(correctedAt);
+});

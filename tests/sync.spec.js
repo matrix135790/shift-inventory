@@ -47,6 +47,19 @@ function shift(id, date) {
   };
 }
 
+// The same saved shift after its end count was corrected in the app: the counts and the money move,
+// and the sheet carries the stamp that says when it was corrected.
+function corrected(sh, close, editedAt) {
+  const out = JSON.parse(JSON.stringify(sh));
+  const line = out.lines[0];
+  line.close = close;
+  line.sold = line.open - close;
+  line.money = line.sold * line.sell;
+  out.totals = { qty: line.sold, money: line.money, counted: 1 };
+  out.editedAt = editedAt;
+  return out;
+}
+
 // The cloud: one row per account, exactly the columns sync.js reads and writes.
 function cloud(doc) {
   return {
@@ -189,6 +202,45 @@ test.describe('cloud sync', () => {
     await expect(second.locator('.shiftrow[data-id]')).toHaveCount(1);
     await expect(second.locator('.shiftrow[data-id="s1"]')).toHaveCount(0);
     await fresh.close();
+  });
+
+  test("a corrected shift's counts survive a sync from a phone holding the old sheet", async ({
+    browser,
+  }) => {
+    const correctedAt = '2026-12-31T20:05:00.000Z';
+    // The cloud as the phone that corrected the sheet left it: the end count is 14, not 16, so the
+    // money is 6 sold at 70 rather than 4.
+    const c = cloud({
+      items: [item('i1', 'مارلبورو أحمر', 70, '2026-12-31T18:00:00.000Z')],
+      shifts: [corrected(shift('s1', '2026-12-29'), 14, correctedAt)],
+      draft: null,
+    });
+
+    // This phone still holds the sheet as it was before the correction and has not touched it since.
+    // Before the fix its copy won the merge and was pushed back up, undoing the correction and the
+    // money that went with it.
+    const stale = await phoneContext(browser);
+    const page = await stale.newPage();
+    await serveCloud(page, c);
+    await signedIn(page, {
+      items: [item('i1', 'مارلبورو أحمر', 70, '2026-12-31T18:00:00.000Z')],
+      shifts: [shift('s1', '2026-12-29')],
+      draft: null,
+    });
+    await page.goto('/');
+
+    await expect
+      .poll(async () => {
+        const doc = await storedOrNull(page);
+        return doc && doc.shifts[0] ? doc.shifts[0].lines[0].close : null;
+      })
+      .toBe(14);
+    // The money follows the corrected count: 6 sold at 70, not 4.
+    const doc = await storedDoc(page);
+    expect(doc.shifts[0].totals.money).toBe(420);
+    await expect.poll(() => c.row.doc.shifts[0].lines[0].close).toBe(14);
+    expect(c.row.doc.shifts[0].editedAt).toBe(correctedAt);
+    await stale.close();
   });
 
   test('a sale price typed on one phone is not reverted by a phone still holding the old one', async ({

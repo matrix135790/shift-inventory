@@ -154,3 +154,46 @@ test('cancel leaves the shift exactly as it was', async ({ page }) => {
   expect(sh.lines[0]).toMatchObject({ close: 16, sold: 4, money: 280 });
   expect(sh.editedAt).toBeUndefined();
 });
+
+// A correction form is open here while the other copy of the app saves a newer version of the same
+// sheet. The form has to keep writing into the sheet that is actually saved: the count typed here
+// must land, instead of being thrown away while the screen still says it was corrected.
+test('a correction typed while the other copy saves still lands', async ({ page, context }) => {
+  await seed(page);
+  await openSheet(page);
+  await page.click('#fixBtn');
+  const field = page.locator('#fixList .srow[data-id="i1"] input');
+  await expect(field).toHaveValue('16');
+  // Typing here keeps this copy's own state while the other copy writes.
+  await field.click();
+
+  // The other copy corrects the same sheet first, so its copy is the newer one.
+  const newer = shift();
+  newer.lines[0] = { ...newer.lines[0], close: 14, sold: 6, money: 420 };
+  newer.totals = { qty: 10, money: 520, counted: 2 };
+  newer.editedAt = '2026-12-31T20:05:00.000Z';
+  const other = await context.newPage();
+  await other.goto('/');
+  await other.evaluate(
+    ([k, st]) => {
+      const saved = JSON.parse(localStorage.getItem(k));
+      saved.shifts = [st];
+      localStorage.setItem(k, JSON.stringify(saved));
+    },
+    [KEY, newer]
+  );
+  await page.waitForTimeout(400);
+
+  // Leaving the app saves without redrawing the form, which is where the two copies are merged.
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await page.waitForTimeout(400);
+
+  await field.fill('12');
+  await page.click('#fixSave');
+  await expect(page.locator('#shiftBody .ledger-meta')).toContainText('اتعدلت');
+
+  const sh = await stored(page);
+  expect(sh.lines[0]).toMatchObject({ close: 12, sold: 8, money: 560 });
+  expect(sh.totals).toMatchObject({ qty: 12, money: 660, counted: 2 });
+  await other.close();
+});

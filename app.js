@@ -442,6 +442,26 @@ Map every separator to "." and stop at a second one, so "12,5" is 12.5 and never
     dirtyItems[it.id] = 1;
     it.editedAt = new Date().toISOString();
   }
+  /* A shift's own stamp: when its counts were last corrected, otherwise when it was saved. A copy
+     left open in another tab must not put an old count back over one corrected since. */
+  function shiftStamp(sh) {
+    return sh ? String(sh.editedAt || sh.savedAt || '') : '';
+  }
+  /* The copy changed last wins, and it wins in place. A correction form holds the object it was
+     opened on, so putting the other copy's object into the list would throw away what is typed in
+     that form while the screen still says the correction was saved. */
+  function keepNewerShift(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    if (!(shiftStamp(b) > shiftStamp(a))) return a;
+    Object.keys(a).forEach(function (k) {
+      if (!(k in b)) delete a[k];
+    });
+    Object.keys(b).forEach(function (k) {
+      a[k] = b[k];
+    });
+    return a;
+  }
   /* Two tabs share one store: keep both sides' records, drop what was deleted here, and let the tab that
 actually edited an item keep its version. */
   function mergeForeign(other) {
@@ -452,18 +472,22 @@ actually edited an item keep its version. */
       seenI = {},
       theirs = {},
       mine = {},
+      mineS = {},
+      theirsS = {},
       /* A shift or item deleted in either tab stays deleted. */
       tombs = tombsUnion(state.tombs, other.tombs);
     (state.shifts || []).forEach(function (s) {
-      if (s && s.id && !seen[s.id] && !tombs.shifts[s.id]) {
-        seen[s.id] = 1;
-        shifts.push(s);
-      }
+      if (s && s.id && !tombs.shifts[s.id]) mineS[s.id] = s;
     });
     (other.shifts || []).forEach(function (s) {
+      if (s && s.id && !tombs.shifts[s.id]) theirsS[s.id] = s;
+    });
+    /* A sheet both tabs hold keeps the copy changed last, so a corrected count is not put back by a
+       tab that is still showing the old one. */
+    (state.shifts || []).concat(other.shifts || []).forEach(function (s) {
       if (s && s.id && !seen[s.id] && !tombs.shifts[s.id]) {
         seen[s.id] = 1;
-        shifts.push(s);
+        shifts.push(keepNewerShift(mineS[s.id], theirsS[s.id]));
       }
     });
     shifts.sort(function (a, b) {
