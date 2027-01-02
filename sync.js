@@ -767,6 +767,12 @@
       finishRedirect();
       finishEmailLink();
     }
+    /* The wrapper hands a session back by opening this same page with the session in the address
+       fragment. When the page is already open, only the fragment changes and the browser does not
+       reload it, so the session is read here too instead of at load only. */
+    window.addEventListener('hashchange', function () {
+      if (!S) finishEmailLink();
+    });
     placeCard();
     new MutationObserver(function () {
       placeCard();
