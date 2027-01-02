@@ -447,10 +447,20 @@ Map every separator to "." and stop at a second one, so "12,5" is 12.5 and never
   function shiftStamp(sh) {
     return sh ? String(sh.editedAt || sh.savedAt || '') : '';
   }
-  function newerShift(a, b) {
+  /* The copy changed last wins, and it wins in place. A correction form holds the object it was
+     opened on, so putting the other copy's object into the list would throw away what is typed in
+     that form while the screen still says the correction was saved. */
+  function keepNewerShift(a, b) {
     if (!a) return b;
     if (!b) return a;
-    return shiftStamp(b) > shiftStamp(a) ? b : a;
+    if (!(shiftStamp(b) > shiftStamp(a))) return a;
+    Object.keys(a).forEach(function (k) {
+      if (!(k in b)) delete a[k];
+    });
+    Object.keys(b).forEach(function (k) {
+      a[k] = b[k];
+    });
+    return a;
   }
   /* Two tabs share one store: keep both sides' records, drop what was deleted here, and let the tab that
 actually edited an item keep its version. */
@@ -477,7 +487,7 @@ actually edited an item keep its version. */
     (state.shifts || []).concat(other.shifts || []).forEach(function (s) {
       if (s && s.id && !seen[s.id] && !tombs.shifts[s.id]) {
         seen[s.id] = 1;
-        shifts.push(newerShift(mineS[s.id], theirsS[s.id]));
+        shifts.push(keepNewerShift(mineS[s.id], theirsS[s.id]));
       }
     });
     shifts.sort(function (a, b) {
